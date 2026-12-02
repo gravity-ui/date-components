@@ -2,7 +2,13 @@
 
 import React from 'react';
 
-import {List, useDirection, useFocusWithin, useLayoutEffect} from '@gravity-ui/uikit';
+import {
+    List,
+    useControlledState,
+    useDirection,
+    useFocusWithin,
+    useLayoutEffect,
+} from '@gravity-ui/uikit';
 import type {
     ListItemActionEvent,
     ListItemContext,
@@ -15,7 +21,7 @@ import {filterDOMProps} from '../utils/filterDOMProps';
 
 import {useTimeSelectionState} from './hooks/useTimeSelectionState';
 import {i18n} from './i18n';
-import type {TimeSelectionProps} from './types';
+import type {TimeSelectionProps, TimeSelectionView} from './types';
 import type {TimeSelectionColumn, TimeSelectionItem} from './utils';
 
 import './TimeSelection.scss';
@@ -262,20 +268,18 @@ function TimeSelectionColumnView({
 }
 
 export function TimeSelection(props: TimeSelectionProps) {
-    const {defaultFocusView, focusedView, onFocusViewUpdate, size = 'm'} = props;
+    const {size = 'm'} = props;
     const state = useTimeSelectionState(props);
     const {t} = i18n.useTranslation();
     const rootRef = React.useRef<HTMLDivElement>(null);
 
-    // The view the consumer already knows about: `onFocusViewUpdate` reports changes only
-    const knownViewRef = React.useRef(focusedView ?? defaultFocusView);
-    const defaultFocusViewRef = React.useRef(defaultFocusView);
+    const [focusedView, setFocusedView] = useControlledState<
+        TimeSelectionView | null,
+        TimeSelectionView
+    >(props.focusedView, props.defaultFocusView ?? null, props.onFocusViewUpdate);
     React.useEffect(() => {
-        const view = focusedView ?? defaultFocusViewRef.current;
-        defaultFocusViewRef.current = undefined;
-        if (view) {
-            knownViewRef.current = view;
-            focusColumn(rootRef.current, view);
+        if (focusedView) {
+            focusColumn(rootRef.current, focusedView);
         }
     }, [focusedView]);
 
@@ -294,9 +298,8 @@ export function TimeSelection(props: TimeSelectionProps) {
     };
 
     const handleFocusColumn = (column: TimeSelectionColumn) => {
-        if (column !== 'meridiem' && knownViewRef.current !== column) {
-            knownViewRef.current = column;
-            onFocusViewUpdate?.(column);
+        if (column !== 'meridiem') {
+            setFocusedView(column);
         }
     };
 
