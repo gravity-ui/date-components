@@ -56,7 +56,7 @@
     "test:unit": "vitest --project unit",
     "test:docker": "./scripts/playwright-docker.sh npm run test --",
     "test:docker:watch": "./scripts/playwright-docker.sh npm run test -- --watch",
-    "test:docker:update": "./scripts/playwright-docker.sh npm run test -- --update",
+    "test:docker:update": "./scripts/playwright-docker.sh npm run test -- --browser chromium --update",
     "test:docker:clear-cache": "./scripts/playwright-docker.sh clear-cache",
     "clean": "gulp clean",
     "build": "gulp",

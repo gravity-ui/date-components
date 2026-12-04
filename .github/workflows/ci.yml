@@ -49,10 +49,13 @@ jobs:
       - name: Chromium tests and coverage
         run: npm run test:coverage
       - name: Firefox tests
-        run: npm test -- --browser firefox --reporter=default
+        if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
+        run: npm test -- --browser firefox --reporter=default --reporter=github-actions
       - name: WebKit tests
-        run: npm test -- --browser webkit --reporter=default
+        if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
+        run: npm test -- --browser webkit --reporter=default --reporter=github-actions
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
         with:
           name: reports
           path: ./reports
