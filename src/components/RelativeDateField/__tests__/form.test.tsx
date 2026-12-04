@@ -82,7 +82,7 @@ describe('RelativeDateField: form', () => {
         expect(inputs[0]).toHaveValue('now - 1d');
 
         await userEvent.tab();
-        await userEvent.keyboard('{End}{Backspace}{w}');
+        await userEvent.keyboard('{ArrowRight}{Backspace}{w}');
         expect(inputs[0]).toHaveValue('now - 1w');
 
         const button = screen.getByTestId('reset');

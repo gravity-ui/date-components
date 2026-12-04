@@ -158,9 +158,11 @@ describe('RelativeRangeDatePicker: form', () => {
         expect(inputs[3]).toHaveValue('now');
 
         await userEvent.tab();
-        const fields = screen.getByRole('combobox').all();
-        expect(fields.length).toBe(2);
-        fields[0].element().focus();
+        const dialog = screen.getByRole('dialog');
+        await expect.element(dialog).toHaveFocus();
+        const startField = dialog.getByRole('combobox', {name: 'From'});
+        startField.element().focus();
+        await expect.element(startField).toHaveFocus();
         await userEvent.keyboard('{ArrowUp}');
 
         expect(inputs[0]).toHaveValue('absolute');

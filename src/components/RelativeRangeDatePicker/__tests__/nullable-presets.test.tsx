@@ -167,11 +167,10 @@ describe('RelativeRangeDatePicker: nullable presets', () => {
             />,
         );
 
-        await userEvent.tab();
-        await userEvent.tab();
-        await userEvent.keyboard('{Enter}');
+        await openPicker(screen);
+        await screen.getByRole('button', {name: '', exact: true, expanded: false}).click();
 
-        expect(screen.getByText('Last 5 minutes')).toBeInTheDocument();
+        await expect.element(screen.getByText('Last 5 minutes')).toBeInTheDocument();
         expect(screen.getByText('Past')).not.toBeInTheDocument();
         expect(screen.getByText('Future')).not.toBeInTheDocument();
     });
