@@ -14,14 +14,12 @@ runs:
 
     - name: Cache Playwright v${{ steps.resolve-package-versions.outputs.PLAYWRIGHT_VERSION }}
       uses: actions/cache@v6
-      id: playwright-cache
       with:
-        key: ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}
+        key: ${{ runner.os }}-playwright-${{ env.PLAYWRIGHT_VERSION }}-chromium-firefox-webkit
         path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
         restore-keys: |
           ${{ runner.os }}-playwright-
 
-    - name: Install Playwright Dependencies
+    - name: Install Playwright browsers and system dependencies
       shell: bash
-      if: steps.playwright-cache.outputs.cache-hit != 'true'
-      run: npx playwright install chromium --with-deps --only-shell
+      run: npx playwright install chromium firefox webkit --with-deps --only-shell

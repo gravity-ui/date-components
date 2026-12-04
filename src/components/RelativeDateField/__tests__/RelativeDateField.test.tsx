@@ -40,23 +40,13 @@ describe('RelativeDateField', () => {
     });
 
     it('clears invalid draft text when controlled value becomes null', async () => {
-        function Test() {
-            const [value, setValue] = React.useState<string | null>('now - 1d');
-
-            return (
-                <React.Fragment>
-                    <RelativeDateField name="date-field" value={value} onUpdate={setValue} />
-                    <button type="button" onClick={() => setValue(null)}>
-                        reset
-                    </button>
-                </React.Fragment>
-            );
-        }
-
-        const screen = await render(<Test />);
+        const view = (value: string | null) => (
+            <RelativeDateField name="date-field" value={value} />
+        );
+        const screen = await render(view('now - 1d'));
 
         await userEvent.tab();
-        await userEvent.keyboard('{End}{Backspace}x');
+        await userEvent.keyboard('{ArrowRight}{Backspace}x');
 
         const input = screen.getByRole('textbox').element() as HTMLInputElement;
         const hiddenInput = document.querySelector('[name="date-field"]') as HTMLInputElement;
@@ -64,7 +54,7 @@ describe('RelativeDateField', () => {
         expect(input).toHaveValue('now - 1x');
         expect(hiddenInput).toHaveValue('now - 1d');
 
-        await userEvent.click(screen.getByRole('button', {name: 'reset'}));
+        await screen.rerender(view(null));
 
         expect(input).toHaveValue('');
         expect(hiddenInput).toHaveValue('');
@@ -77,7 +67,7 @@ describe('RelativeDateField', () => {
         );
 
         await userEvent.tab();
-        await userEvent.keyboard('{End}{Backspace}x');
+        await userEvent.keyboard('{ArrowRight}{Backspace}x');
 
         const input = screen.getByRole('textbox').element() as HTMLInputElement;
         const hiddenInput = document.querySelector('[name="date-field"]') as HTMLInputElement;
@@ -98,7 +88,7 @@ describe('RelativeDateField', () => {
 
         expect(screen.getByRole('gridcell', {selected: true})).toHaveTextContent('14');
 
-        await userEvent.keyboard('{End}{Backspace}x');
+        await userEvent.keyboard('{ArrowRight}{Backspace}x');
 
         expect(input).toHaveValue('now - 1x');
         expect(screen.getByRole('gridcell', {selected: true})).toHaveTextContent('14');
@@ -116,7 +106,7 @@ describe('RelativeDateField', () => {
         );
 
         await userEvent.tab();
-        await userEvent.keyboard('{End}{Backspace}x');
+        await userEvent.keyboard('{ArrowRight}{Backspace}x');
 
         const input = screen.getByRole('textbox').element() as HTMLInputElement;
         const hiddenInput = document.querySelector('[name="date-field"]') as HTMLInputElement;

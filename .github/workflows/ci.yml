@@ -46,8 +46,12 @@ jobs:
       - name: Install Packages
         run: npm ci
       - uses: ./.github/actions/setup-playwright
-      - name: Tests
+      - name: Chromium tests and coverage
         run: npm run test:coverage
+      - name: Firefox tests
+        run: npm test -- --browser firefox --reporter=default
+      - name: WebKit tests
+        run: npm test -- --browser webkit --reporter=default
       - uses: actions/upload-artifact@v7
         with:
           name: reports
