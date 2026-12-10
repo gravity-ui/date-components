@@ -33,7 +33,9 @@ export interface DateFieldProps<T = DateTime>
         FocusableProps,
         KeyboardEvents,
         StyleProps,
-        AccessibilityProps {}
+        AccessibilityProps {
+    selectAllOnFirstClick?: boolean;
+}
 
 export function useDateFieldProps<T = DateTime>(
     state: DateFieldState<T>,
@@ -45,6 +47,7 @@ export function useDateFieldProps<T = DateTime>(
 
     const enteredKeys = React.useRef('');
     const focusingWithMouse = React.useRef(false);
+    const hasClicked = React.useRef(false);
 
     const focusManager = useFocusManager({sections: state.sections});
 
@@ -317,13 +320,18 @@ export function useDateFieldProps<T = DateTime>(
                 // A mouse click places the native caret after focus.
                 const input = e.target;
                 setTimeout(() => {
-                    if (input !== inputRef.current || input !== input.ownerDocument.activeElement) {
+                    if (
+                        hasClicked.current ||
+                        input !== inputRef.current ||
+                        input !== input.ownerDocument.activeElement
+                    ) {
                         return;
                     }
                     syncSelectionFromDOM();
                 });
             },
             onBlur(e) {
+                hasClicked.current = false;
                 enteredKeys.current = '';
                 props.onBlur?.(e);
                 focusManager.focusSection(-1);
@@ -382,11 +390,34 @@ export function useDateFieldProps<T = DateTime>(
                 'aria-disabled': state.disabled || undefined,
                 readOnly: state.readOnly,
                 inputMode,
-                onClick() {
+                onClick(e) {
+                    if (props.selectAllOnFirstClick && !hasClicked.current) {
+                        hasClicked.current = true;
+                        if (!state.isEmpty) {
+                            e.preventDefault();
+                            enteredKeys.current = '';
+                            focusManager.focusSection('all');
+                            setInnerState({});
+                            return;
+                        }
+                    }
+
                     syncSelectionFromDOM();
                 },
                 onMouseDown(e) {
                     focusingWithMouse.current = e.button === 0;
+                    const selection = focusManager.selectedSectionIndexes;
+                    if (
+                        focusingWithMouse.current &&
+                        props.selectAllOnFirstClick &&
+                        hasClicked.current &&
+                        selection?.startIndex === 0 &&
+                        selection.endIndex === positions.length - 1
+                    ) {
+                        const input = e.currentTarget;
+                        const start = input.selectionStart ?? 0;
+                        input.setSelectionRange(start, start);
+                    }
                 },
                 onMouseUp(e: React.MouseEvent) {
                     focusingWithMouse.current = false;

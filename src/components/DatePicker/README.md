@@ -344,6 +344,10 @@ LANDING_BLOCK-->
 
 <!--/GITHUB_BLOCK-->
 
+### Select on first click
+
+Enable `selectAllOnFirstClick` to select the entire value on the first click in a populated input. Subsequent clicks select a segment until the input loses focus. The option defaults to `false`.
+
 ## Properties
 
 | Name                           | Description                                                                                                                                |                                 Type                                 |          Default          |

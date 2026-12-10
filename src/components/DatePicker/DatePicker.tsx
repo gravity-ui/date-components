@@ -9,6 +9,7 @@ import {Button, Icon, Popup, TextInput, useMobile} from '@gravity-ui/uikit';
 import {Calendar} from '../Calendar';
 import type {CalendarCommonProps} from '../Calendar';
 import {DateField} from '../DateField';
+import type {DateFieldProps} from '../DateField';
 import {HiddenInput} from '../HiddenInput/HiddenInput';
 import type {
     AccessibilityProps,
@@ -40,7 +41,8 @@ export interface DatePickerProps<T = DateTime>
         InputDOMProps,
         StyleProps,
         AccessibilityProps,
-        PopupStyleProps {
+        PopupStyleProps,
+        Pick<DateFieldProps<T>, 'selectAllOnFirstClick'> {
     children?: (props: CalendarCommonProps<T>) => React.ReactNode;
     disablePortal?: boolean;
     disableFocusTrap?: boolean;

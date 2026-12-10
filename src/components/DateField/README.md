@@ -376,6 +376,10 @@ const customParser = (dateStr: string, format: string, timeZone?: string) => {
 
 `timeZone` is the property to set the time zone of the value in the input. [Learn more about time zones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones#List)
 
+### Select on first click
+
+Enable `selectAllOnFirstClick` to select the entire value on the first click in a populated input. Subsequent clicks select a segment until the input loses focus. The option defaults to `false`.
+
 ## Properties
 
 | Name                | Description                                                                                                          |                                 Type                                 |          Default          |

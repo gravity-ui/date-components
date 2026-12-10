@@ -85,6 +85,42 @@ describe('DateField', () => {
         expect(cleanString(input.value)).toBe('31.12.2025');
     });
 
+    it('selects the value on the first click and a segment on the next click', async () => {
+        const value = dateTime({input: '2024-12-31'});
+        const screen = await render(
+            <div>
+                <DateField
+                    aria-label="Date"
+                    defaultValue={value}
+                    format="DD.MM.YYYY"
+                    selectAllOnFirstClick
+                />
+                <input aria-label="Other field" />
+            </div>,
+        );
+        const textbox = screen.getByRole('textbox', {name: 'Date'});
+        const input = textbox.element();
+        if (!(input instanceof HTMLInputElement)) {
+            throw new Error('Expected a date input');
+        }
+
+        input.style.font = '20px monospace';
+        input.style.paddingInlineStart = '0';
+        const position = {x: 12 * 8, y: input.clientHeight / 2};
+        const selectedText = () =>
+            cleanString(input.value.slice(input.selectionStart ?? 0, input.selectionEnd ?? 0));
+
+        await textbox.click();
+        await expect.poll(selectedText).toBe('31.12.2024');
+
+        await textbox.click({position});
+        await expect.poll(selectedText).toBe('2024');
+
+        await screen.getByRole('textbox', {name: 'Other field'}).click();
+        await textbox.click();
+        await expect.poll(selectedText).toBe('31.12.2024');
+    });
+
     it('should focus previous section when backspacing on an empty date section', async () => {
         const value = dateTime({input: '2024-12-31'});
         const screen = await render(<DateField defaultValue={value} format="DD.MM.YYYY" />);
