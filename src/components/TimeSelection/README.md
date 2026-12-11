@@ -52,8 +52,6 @@ The `minValue` property allows you to specify the earliest date and time that ca
 
 `isTimeUnavailable` is called for each option with the current value where the unit of the option is put in (before it is kept within `minValue` and `maxValue`) and the view of its column. If it returns `true`, the option is unavailable. An AM/PM option changes the hour, so it is checked with the `hours` view.
 
-The options are counted again whenever the reference of the callback, `value`, `minValue`, `maxValue` or `placeholderValue` changes, so keep those references stable between renders (`React.useCallback`, `React.useMemo` or values outside the component).
-
 ```tsx
 <TimeSelection isTimeUnavailable={(date, view) => view === 'hours' && date.hour() === 13} />
 ```

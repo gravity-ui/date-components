@@ -1,5 +1,3 @@
-import React from 'react';
-
 import type {DateTime} from '@gravity-ui/date-utils';
 import {useControlledState} from '@gravity-ui/uikit';
 
@@ -56,8 +54,6 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
         ampm = false,
         disabled = false,
         isTimeUnavailable,
-        maxValue: maxValueProp,
-        minValue: minValueProp,
         placeholderValue,
         readOnly = false,
         skipUnavailable = false,
@@ -74,68 +70,28 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
     const inputTimeZone = useDefaultTimeZone(props.value || props.defaultValue || placeholderValue);
     const timeZone = props.timeZone || inputTimeZone;
 
-    const columnsKey = getColumns(views, ampm).join(',');
-    const {hours, milliseconds, minutes, seconds} = timeSteps ?? {};
+    const displayValue = value ? value.timeZone(timeZone) : null;
+    const maxValue = props.maxValue?.timeZone(timeZone);
+    const minValue = props.minValue?.timeZone(timeZone);
+    const placeholder = createPlaceholderValue({placeholderValue, timeZone}).timeZone(timeZone);
+    // The options are counted from the placeholder kept within the range: otherwise they
+    // would be counted from a moment that cannot be picked
+    const base = displayValue ?? constrainValue(placeholder, minValue, maxValue).timeZone(timeZone);
 
-    // The only memo here: it keeps the items of the columns the same objects between renders,
-    // so the List does not re-render every row (a thousand of them for milliseconds). Its inputs
-    // are compared as primitives because `views` and `timeSteps` are usually passed inline
-    const {base, columns, displayValue, maxValue, minValue, placeholder} = React.useMemo(() => {
-        const steps = {hours, milliseconds, minutes, seconds};
-        const currentValue = value ? value.timeZone(timeZone) : null;
-        const range = {
-            maxValue: maxValueProp?.timeZone(timeZone),
-            minValue: minValueProp?.timeZone(timeZone),
-        };
-        const currentPlaceholder = createPlaceholderValue({placeholderValue, timeZone}).timeZone(
-            timeZone,
-        );
-        // The options are counted from the placeholder kept within the range: otherwise they
-        // would be counted from a moment that cannot be picked
-        const currentBase =
-            currentValue ??
-            constrainValue(currentPlaceholder, range.minValue, range.maxValue).timeZone(timeZone);
-        const columnKeys = columnsKey.split(',').filter(Boolean) as TimeSelectionColumn[];
-
-        return {
-            ...range,
-            base: currentBase,
-            columns: columnKeys.map((column): TimeSelectionColumnState => {
-                const items = getColumnItems({
-                    ...range,
-                    ampm,
-                    base: currentBase,
-                    column,
-                    disabled,
-                    isTimeUnavailable,
-                    skipUnavailable,
-                    step: column === 'meridiem' ? undefined : steps[column],
-                });
-                return {
-                    column,
-                    items,
-                    selectedId: getSelectedItemId(currentValue, column, ampm, items),
-                };
-            }),
-            displayValue: currentValue,
-            placeholder: currentPlaceholder,
-        };
-    }, [
-        ampm,
-        columnsKey,
-        disabled,
-        hours,
-        isTimeUnavailable,
-        maxValueProp,
-        milliseconds,
-        minValueProp,
-        minutes,
-        placeholderValue,
-        seconds,
-        skipUnavailable,
-        timeZone,
-        value,
-    ]);
+    const columns = getColumns(views, ampm).map((column): TimeSelectionColumnState => {
+        const items = getColumnItems({
+            ampm,
+            base,
+            column,
+            disabled,
+            isTimeUnavailable,
+            maxValue,
+            minValue,
+            skipUnavailable,
+            step: column === 'meridiem' ? undefined : timeSteps?.[column],
+        });
+        return {column, items, selectedId: getSelectedItemId(displayValue, column, ampm, items)};
+    });
 
     const selectItem = (column: TimeSelectionColumn, item: TimeSelectionItem) => {
         if (disabled || readOnly || item.disabled) {
