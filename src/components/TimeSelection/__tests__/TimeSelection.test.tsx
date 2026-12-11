@@ -856,10 +856,23 @@ describe('TimeSelection', () => {
     describe('scroll', () => {
         const middle = time('2024-01-15T10:30:00');
 
+        /** The positions written to a column (to any element without one): a frame of a scroll each */
         function spyOnScroll() {
             const scrollTo = vi.spyOn(Element.prototype, 'scrollTo');
-            return () =>
-                scrollTo.mock.calls.map(([options]) => (options as ScrollToOptions).behavior);
+            return (element?: Element) =>
+                scrollTo.mock.calls
+                    .filter((_call, index) => !element || scrollTo.mock.contexts[index] === element)
+                    .map(([options]) => (options as ScrollToOptions).top);
+        }
+
+        /** Whether a scroll went through the positions between where it started and ended */
+        function isAnimated(positions: (number | undefined)[], from: number, to: number) {
+            return positions.some(
+                (top) =>
+                    top !== undefined &&
+                    top > Math.min(from, to) + 1 &&
+                    top < Math.max(from, to) - 1,
+            );
         }
 
         afterEach(() => {
@@ -898,26 +911,31 @@ describe('TimeSelection', () => {
         });
 
         it('scrolls smoothly after the mount and instantly with reduced motion', async () => {
-            const behaviors = spyOnScroll();
+            const positions = spyOnScroll();
             const matchMedia = vi.spyOn(window, 'matchMedia');
             const screen = await render(<Controlled value={null} />);
+            const hours = column(screen, 'Hours').element();
+            const minutes = column(screen, 'Minutes').element();
 
-            // Both columns are put at their first row on mount
-            expect(behaviors()).toEqual(['instant', 'instant']);
+            // Both columns are put at their first row on mount, at once
+            expect(positions(hours)).toHaveLength(1);
+            expect(positions(minutes)).toHaveLength(1);
 
-            // Both get their first selection with the pick, and both were already visible
+            // The minutes get their first selection with the pick of an hour, and were already
+            // visible. The hours are not watched: the click itself scrolls them to its option
+            const minutesFrom = minutes.scrollTop;
             await option(screen, 'Hours', '13').click();
-            await expect.poll(() => selectedLabels(column(screen, 'Hours'))).toEqual(['13']);
-            expect(behaviors()).toEqual(['instant', 'instant', 'smooth', 'smooth']);
-            // Until the minutes get there, the next pick would bring them back too
             await expect.poll(() => isCentered(screen, 'Minutes', '00')).toBe(true);
+            expect(isAnimated(positions(minutes), minutesFrom, minutes.scrollTop)).toBe(true);
 
             matchMedia.mockImplementation(
                 (query) => ({matches: query.includes('prefers-reduced-motion')}) as MediaQueryList,
             );
+            const from = hours.scrollTop;
+            const written = positions(hours).length;
             await option(screen, 'Hours', '12').click();
-            await expect.poll(() => selectedLabels(column(screen, 'Hours'))).toEqual(['12']);
-            expect(behaviors()).toEqual(['instant', 'instant', 'smooth', 'smooth', 'instant']);
+            await expect.poll(() => isCentered(screen, 'Hours', '12')).toBe(true);
+            expect(isAnimated(positions(hours).slice(written), from, hours.scrollTop)).toBe(false);
         });
 
         it('brings a column scrolled away back to its option when another unit is picked', async () => {
@@ -971,13 +989,13 @@ describe('TimeSelection', () => {
         });
 
         it('does not animate the first centering of a column that was hidden', async () => {
-            const behaviors = spyOnScroll();
+            const positions = spyOnScroll();
             const screen = await render(
                 <div style={{display: 'none'}}>
                     <TimeSelection value={middle} />
                 </div>,
             );
-            expect(behaviors()).toEqual([]);
+            expect(positions()).toEqual([]);
 
             // The columns appear, and the selection of one of them changes in the same render
             await screen.rerender(
@@ -985,9 +1003,10 @@ describe('TimeSelection', () => {
                     <TimeSelection value={time('2024-01-15T13:30:00')} />
                 </div>,
             );
-            await expect.poll(() => behaviors()).toEqual(['instant', 'instant']);
-            expect(isCentered(screen, 'Hours', '13')).toBe(true);
+            await expect.poll(() => isCentered(screen, 'Hours', '13')).toBe(true);
             expect(isCentered(screen, 'Minutes', '30')).toBe(true);
+            expect(positions(column(screen, 'Hours').element())).toHaveLength(1);
+            expect(positions(column(screen, 'Minutes').element())).toHaveLength(1);
         });
 
         it('shows the scrollbar only under the pointer and keeps the width of the rows', async () => {
