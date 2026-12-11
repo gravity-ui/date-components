@@ -1,5 +1,6 @@
 import {dateTime} from '@gravity-ui/date-utils';
 import {afterEach, describe, expect, test, vitest} from 'vitest';
+import {server} from 'vitest/browser';
 
 import {render} from '#test-utils/utils.js';
 
@@ -7,7 +8,9 @@ import {Calendar} from '../Calendar';
 
 const testDate = new Date(1998, 11, 19);
 
-describe.skipIf(!import.meta.env.VITE_CI).each([['light'], ['dark']])(
+const skipVisualRegressionTests = !import.meta.env.VITE_CI || server.browser !== 'chromium';
+
+describe.skipIf(skipVisualRegressionTests).each([['light'], ['dark']])(
     'Visual tests [%s]',
     (theme) => {
         const options = {providers: {theme}};

@@ -20,12 +20,8 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright({}),
-            instances: [
-                {
-                    browser: 'chromium',
-                    viewport: {width: 1280, height: 720},
-                },
-            ],
+            viewport: {width: 1280, height: 720},
+            instances: [{browser: 'chromium'}, {browser: 'firefox'}, {browser: 'webkit'}],
             locators: {testIdAttribute: 'data-qa'},
             screenshotDirectory: 'reports/screenshots',
             expect: {

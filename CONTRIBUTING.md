@@ -31,6 +31,23 @@ Replace the bracketed text as follows:
 
 It is enough to provide us such notification once.
 
+## Run browser tests locally
+
+Install the project dependencies and Playwright browsers:
+
+```sh
+npm ci
+npx playwright install chromium firefox webkit
+```
+
+Run `npm test` to test in Chromium, Firefox, and WebKit. To run one browser, pass `--browser` with its name:
+
+```sh
+npm test -- --browser chromium
+```
+
+On Linux, if Playwright reports missing system packages, add `--with-deps` to the install command.
+
 ## Other questions
 
 If you have any questions, please mail us at opensource@yandex-team.ru.
