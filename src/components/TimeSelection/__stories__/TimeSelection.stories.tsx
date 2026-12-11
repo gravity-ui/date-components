@@ -43,17 +43,22 @@ function parseDate(value: unknown, timeZone?: string) {
 export const Default = meta.story({
     render: (args) => {
         const timeZone = args.timeZone;
+        // A text that is not a date (yet) is an empty value: undefined would make the component
+        // uncontrolled
+        const value =
+            args.value === undefined ? undefined : (parseDate(args.value, timeZone) ?? null);
         const props = {
             ...args,
-            value: args.value ? parseDate(args.value, timeZone) : args.value,
-            defaultValue: args.defaultValue
-                ? parseDate(args.defaultValue, timeZone)
-                : args.defaultValue,
-            placeholderValue: parseDate(args.placeholderValue, timeZone),
-            minValue: parseDate(args.minValue, timeZone),
+            defaultValue: parseDate(args.defaultValue, timeZone),
             maxValue: parseDate(args.maxValue, timeZone),
+            minValue: parseDate(args.minValue, timeZone),
+            placeholderValue: parseDate(args.placeholderValue, timeZone),
+            value,
         };
-        return <TimeSelection {...props} />;
+        // Setting or resetting the value control switches the mode, which takes a new component
+        return (
+            <TimeSelection key={value === undefined ? 'uncontrolled' : 'controlled'} {...props} />
+        );
     },
     args: {
         views: viewsPreset('hours, minutes'),

@@ -13,14 +13,6 @@
 import {TimeSelection} from '@gravity-ui/date-components/unstable';
 ```
 
-## Useful addition
-
-To set dates in the right format you may need to include additional helpers from [Date Utils library](https://gravity-ui.com/libraries/date-utils)
-
-```tsx
-import {dateTimeParse} from '@gravity-ui/date-utils';
-```
-
 ## Value
 
 Picking an option changes only its unit: the date and the other units stay as they are. The value is a `DateTime`, so it always carries a date.
@@ -28,10 +20,14 @@ Picking an option changes only its unit: the date and the other units stay as th
 While there is no value, nothing is selected, and the first pick is applied to `placeholderValue`. It defaults to today at midnight, so picking `14` in the hours column gives today, 14:00:00. If the first pick lands out of `minValue` and `maxValue` with the units of the placeholder, they are taken from the bound instead, the date included.
 
 ```tsx
-<TimeSelection defaultValue={dateTimeParse('2024-01-15T10:30:00')} />
+import {dateTime} from '@gravity-ui/date-utils';
+
+<TimeSelection defaultValue={dateTime({input: '2024-01-15T10:30:00'})} />;
 ```
 
 ```tsx
+import type {DateTime} from '@gravity-ui/date-utils';
+
 const [value, setValue] = React.useState<DateTime | null>(null);
 
 <TimeSelection value={value} onUpdate={setValue} />;
@@ -56,10 +52,12 @@ const [value, setValue] = React.useState<DateTime | null>(null);
 The `minValue` property allows you to specify the earliest date and time that can be picked by the user. Conversely, the `maxValue` property specifies the latest date and time that can be picked. An option is unavailable when its whole interval — the hour, the minute, the second or the millisecond — is out of the range. A picked value that lands out of the range is moved to the nearest bound: with `minValue` at 10:20, picking the hour `10` at 12:10 gives 10:20.
 
 ```tsx
+import {dateTime} from '@gravity-ui/date-utils';
+
 <TimeSelection
-  minValue={dateTimeParse('2024-01-15T09:15:00')}
-  maxValue={dateTimeParse('2024-01-15T18:45:00')}
-/>
+  minValue={dateTime({input: '2024-01-15T09:15:00'})}
+  maxValue={dateTime({input: '2024-01-15T18:45:00'})}
+/>;
 ```
 
 ### Unavailable time
