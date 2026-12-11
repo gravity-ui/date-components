@@ -36,8 +36,11 @@ export interface TimeSelectionProps extends DomProps, StyleProps, AccessibilityP
     minValue?: DateTime;
     /** Handler that is called when focus moves to another column. */
     onFocusViewUpdate?: (view: TimeSelectionView) => void;
-    /** Handler that is called when the value changes. */
-    onUpdate?: (value: DateTime) => void;
+    /**
+     * Handler that is called when an option is picked, the selected one included. `view` is the
+     * column of the option, `meridiem` for the AM/PM column.
+     */
+    onUpdate?: (value: DateTime, view: TimeSelectionView | 'meridiem') => void;
     /**
      * The date and the units that are not picked yet while the value is empty. When the first
      * pick lands out of `minValue` and `maxValue` with them, they are taken from the bound.

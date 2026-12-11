@@ -57,8 +57,8 @@ export const Default = meta.story({
     },
     args: {
         views: viewsPreset('hours, minutes'),
-        onUpdate: (res) => {
-            action('onUpdate')(res);
+        onUpdate: (res, view) => {
+            action('onUpdate')(res, view);
             toaster.add({
                 name: 'time-selection-on-change-cb',
                 title: 'onUpdate callback',
@@ -66,6 +66,7 @@ export const Default = meta.story({
                 content: (
                     <div>
                         <div>date: {res.format('YYYY-MM-DDTHH:mm:ss.SSSZ')}</div>
+                        <div>view: {view}</div>
                     </div>
                 ),
             });

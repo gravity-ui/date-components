@@ -100,9 +100,9 @@ function Controlled(props: TimeSelectionProps) {
         <TimeSelection
             {...props}
             value={current}
-            onUpdate={(next) => {
+            onUpdate={(next, view) => {
                 setCurrent(next);
-                props.onUpdate?.(next);
+                props.onUpdate?.(next, view);
             }}
         />
     );
@@ -164,6 +164,7 @@ describe('TimeSelection', () => {
 
             await option(screen, 'AM/PM', 'AM').click();
             expect(lastValue(onUpdate)).toBe('2024-01-15T05:30:00');
+            expect(onUpdate).toHaveBeenLastCalledWith(expect.anything(), 'meridiem');
         });
     });
 
@@ -187,7 +188,7 @@ describe('TimeSelection', () => {
     });
 
     describe('selection', () => {
-        it('changes only the unit of the clicked option', async () => {
+        it('changes only the unit of the clicked option and reports its view', async () => {
             const onUpdate = vi.fn();
             const screen = await render(
                 <TimeSelection
@@ -197,10 +198,11 @@ describe('TimeSelection', () => {
                 />,
             );
 
-            // The value that is already selected is not reported
+            // The option that is already selected is reported too
             await option(screen, 'Hours', '10').click();
+            expect(lastValue(onUpdate)).toBe('2024-01-15T10:30:45');
+
             await option(screen, 'Hours', '14').click();
-            expect(onUpdate).toHaveBeenCalledTimes(1);
             expect(lastValue(onUpdate)).toBe('2024-01-15T14:30:45');
 
             await option(screen, 'Minutes', '05').click();
@@ -208,6 +210,12 @@ describe('TimeSelection', () => {
 
             await option(screen, 'Seconds', '00').click();
             expect(lastValue(onUpdate)).toBe('2024-01-15T10:30:00');
+            expect(onUpdate.mock.calls.map(([, view]) => view)).toEqual([
+                'hours',
+                'hours',
+                'minutes',
+                'seconds',
+            ]);
         });
 
         it('shows three-digit milliseconds and keeps them when another unit is picked', async () => {
@@ -344,7 +352,9 @@ describe('TimeSelection', () => {
             // Nothing is selected in minutes, so focus lands on the first option there
             await userEvent.keyboard('{Enter>3}{/Enter}');
 
-            expect(onUpdate).not.toHaveBeenCalled();
+            // Only the first press picks: the hour
+            expect(onUpdate).toHaveBeenCalledTimes(1);
+            expect(onUpdate).toHaveBeenLastCalledWith(expect.anything(), 'hours');
             await expect.poll(focused).toBe('Minutes 00');
         });
 

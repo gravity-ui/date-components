@@ -61,10 +61,10 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
         views = DEFAULT_VIEWS,
     } = props;
 
-    const [value, setValue] = useControlledState<DateTime | null>(
+    const [value, setValue] = useControlledState<DateTime | null, DateTime, [TimeSelectionColumn]>(
         props.value,
         props.defaultValue ?? null,
-        props.onUpdate as (value: DateTime | null) => void,
+        props.onUpdate,
     );
 
     const inputTimeZone = useDefaultTimeZone(props.value || props.defaultValue || placeholderValue);
@@ -100,9 +100,7 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
         const next = displayValue
             ? applyUnitValue(base, column, ampm, item.value, minValue, maxValue)
             : applyFirstUnitValue(placeholder, base, column, ampm, item.value, minValue, maxValue);
-        if (!displayValue || !next.isSame(displayValue)) {
-            setValue(next.timeZone(inputTimeZone));
-        }
+        setValue(next.timeZone(inputTimeZone), column);
         return true;
     };
 
