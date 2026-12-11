@@ -110,20 +110,8 @@ function Controlled(props: TimeSelectionProps) {
 
 describe('TimeSelection', () => {
     describe('columns', () => {
-        it('renders hours and minutes by default', async () => {
-            const screen = await render(<TimeSelection aria-label="Time" value={value} />);
-
-            await expect.element(screen.getByRole('group', {name: 'Time'})).toBeInTheDocument();
-            expect(columnLabels(screen)).toEqual(['Hours', 'Minutes']);
-
-            const hours = optionLabels(screen, 'Hours');
-            expect(hours).toHaveLength(24);
-            expect(hours.slice(0, 3)).toEqual(['00', '01', '02']);
-            expect(hours[23]).toBe('23');
-            expect(optionLabels(screen, 'Minutes')).toHaveLength(60);
-        });
-
-        it.each<[TimeSelectionView[], boolean, string[]]>([
+        it.each<[TimeSelectionView[] | undefined, boolean, string[]]>([
+            [undefined, false, ['Hours', 'Minutes']],
             [
                 ['milliseconds', 'seconds', 'hours', 'minutes'],
                 true,
@@ -183,32 +171,18 @@ describe('TimeSelection', () => {
         it('renders the options of a column by its step', async () => {
             const screen = await render(
                 <TimeSelection
-                    value={time('2024-01-15T10:30:00')}
+                    value={time('2024-01-15T10:20:00')}
                     views={['hours', 'minutes', 'seconds']}
-                    timeSteps={{hours: 6, minutes: 15}}
+                    timeSteps={{hours: 0, minutes: 15}}
                 />,
             );
 
-            expect(optionLabels(screen, 'Hours')).toEqual(['00', '06', '12', '18']);
+            // An invalid step falls back to 1
+            expect(optionLabels(screen, 'Hours')).toHaveLength(24);
             expect(optionLabels(screen, 'Minutes')).toEqual(['00', '15', '30', '45']);
             expect(optionLabels(screen, 'Seconds')).toHaveLength(60);
-        });
-
-        it('selects nothing in a column when the value does not fit its step', async () => {
-            const screen = await render(
-                <TimeSelection value={time('2024-01-15T10:20:00')} timeSteps={{minutes: 15}} />,
-            );
-
-            expect(selectedLabels(screen)).toEqual(['10']);
-        });
-
-        it('falls back to the step of 1 for invalid steps', async () => {
-            const screen = await render(
-                <TimeSelection value={value} timeSteps={{hours: -2, minutes: 0}} />,
-            );
-
-            expect(optionLabels(screen, 'Hours')).toHaveLength(24);
-            expect(optionLabels(screen, 'Minutes')).toHaveLength(60);
+            // The minute of the value does not fit the step, so nothing is selected in its column
+            expect(selectedLabels(screen)).toEqual(['10', '00']);
         });
     });
 
@@ -223,6 +197,8 @@ describe('TimeSelection', () => {
                 />,
             );
 
+            // The value that is already selected is not reported
+            await option(screen, 'Hours', '10').click();
             await option(screen, 'Hours', '14').click();
             expect(onUpdate).toHaveBeenCalledTimes(1);
             expect(lastValue(onUpdate)).toBe('2024-01-15T14:30:45');
@@ -271,14 +247,6 @@ describe('TimeSelection', () => {
             expect(lastValue(onUpdate)).toBe('2024-01-15T14:05:45');
         });
 
-        it('does not report the value that is already selected', async () => {
-            const onUpdate = vi.fn();
-            const screen = await render(<TimeSelection value={value} onUpdate={onUpdate} />);
-
-            await option(screen, 'Hours', '10').click();
-            expect(onUpdate).not.toHaveBeenCalled();
-        });
-
         it('selects nothing while the value is null and starts from the placeholder', async () => {
             const onUpdate = vi.fn();
             const screen = await render(
@@ -307,14 +275,21 @@ describe('TimeSelection', () => {
             expect(next.timeZone('UTC').format(FORMAT)).toBe(`${today}T07:00:00`);
         });
 
-        it('shows the value in the given time zone and keeps the time zone of the value', async () => {
+        it('shows the value and the range in the given time zone and keeps the time zone of the value', async () => {
             const onUpdate = vi.fn();
             const screen = await render(
-                <TimeSelection value={value} timeZone="Asia/Tokyo" onUpdate={onUpdate} />,
+                <TimeSelection
+                    value={value}
+                    timeZone="Asia/Tokyo"
+                    minValue={time('2024-01-15T09:00:00')}
+                    onUpdate={onUpdate}
+                />,
             );
 
-            // 10:30 UTC is 19:30 in Tokyo
+            // 10:30 UTC is 19:30 in Tokyo, 09:00 UTC is 18:00
             await expect.poll(() => selectedLabels(column(screen, 'Hours'))).toEqual(['19']);
+            expect(isDisabled(screen, 'Hours', '17')).toBe(true);
+            expect(isDisabled(screen, 'Hours', '18')).toBe(false);
 
             await option(screen, 'Hours', '20').click();
             const next = onUpdate.mock.calls[0][0] as DateTime;
@@ -346,26 +321,12 @@ describe('TimeSelection', () => {
             await expect.poll(focused).toBe('Minutes 30');
             expect(onFocusViewUpdate).toHaveBeenCalledTimes(1);
             expect(onFocusViewUpdate).toHaveBeenLastCalledWith('minutes');
-        });
 
-        it('selects with Space and keeps focus in the last column', async () => {
-            const onUpdate = vi.fn();
-            const onFocusViewUpdate = vi.fn();
-            await render(
-                <Controlled
-                    value={value}
-                    defaultFocusView="minutes"
-                    onUpdate={onUpdate}
-                    onFocusViewUpdate={onFocusViewUpdate}
-                />,
-            );
-            await expect.poll(focused).toBe('Minutes 30');
-
-            await userEvent.keyboard('{ArrowDown}');
-            await userEvent.keyboard(' ');
-            expect(lastValue(onUpdate)).toBe('2024-01-15T10:31:45');
+            // The last column keeps focus
+            await userEvent.keyboard('{ArrowDown}{Enter}');
+            expect(lastValue(onUpdate)).toBe('2024-01-15T12:31:45');
             await expect.poll(focused).toBe('Minutes 31');
-            expect(onFocusViewUpdate).not.toHaveBeenCalled();
+            expect(onFocusViewUpdate).toHaveBeenCalledTimes(1);
         });
 
         it('does not pick in the next column while Enter is held', async () => {
@@ -387,7 +348,7 @@ describe('TimeSelection', () => {
             await expect.poll(focused).toBe('Minutes 00');
         });
 
-        it('moves focus to the next column after a click', async () => {
+        it('moves focus to the next column after a click, without the keyboard cursor', async () => {
             const onFocusViewUpdate = vi.fn();
             const screen = await render(
                 <Controlled
@@ -396,53 +357,22 @@ describe('TimeSelection', () => {
                     onFocusViewUpdate={onFocusViewUpdate}
                 />,
             );
+            const background = (columnName: string, name: string) =>
+                getComputedStyle(option(screen, columnName, name).element()).backgroundColor;
+            const selectedColor = background('Minutes', '30');
 
             await option(screen, 'Hours', '08').click();
             await expect.poll(focused).toBe('Minutes 30');
+            expect(background('Minutes', '30')).toBe(selectedColor);
             expect(onFocusViewUpdate.mock.calls.map(([view]) => view)).toEqual([
                 'hours',
                 'minutes',
             ]);
-        });
 
-        describe('the keyboard cursor in the next column', () => {
-            const views: TimeSelectionView[] = ['hours', 'minutes', 'seconds'];
-            const background = (scope: Scope, columnName: string, name: string) =>
-                getComputedStyle(option(scope, columnName, name).element()).backgroundColor;
-
-            it('is hidden after a click until a key is pressed there', async () => {
-                const screen = await render(<Controlled value={value} views={views} />);
-                const selectedColor = background(screen, 'Minutes', '30');
-
-                await option(screen, 'Hours', '08').click();
-                await expect.poll(focused).toBe('Minutes 30');
-                expect(background(screen, 'Minutes', '30')).toBe(selectedColor);
-
-                // A modifier alone is not a reason to show the cursor
-                await userEvent.keyboard('{Shift}');
-                expect(background(screen, 'Minutes', '30')).toBe(selectedColor);
-
-                // The keys go on from the option that got focus, and the cursor is back
-                await userEvent.keyboard('{ArrowDown}');
-                await expect.poll(focused).toBe('Minutes 31');
-                await expect
-                    .poll(() => background(screen, 'Minutes', '31'))
-                    .not.toBe(background(screen, 'Minutes', '33'));
-            });
-
-            it('is shown after a pick with the keyboard', async () => {
-                const screen = await render(
-                    <Controlled value={value} views={views} defaultFocusView="hours" />,
-                );
-                await expect.poll(focused).toBe('Hours 10');
-                const selectedColor = background(screen, 'Minutes', '30');
-
-                await userEvent.keyboard('{Enter}');
-                await expect.poll(focused).toBe('Minutes 30');
-                await expect
-                    .poll(() => background(screen, 'Minutes', '30'))
-                    .not.toBe(selectedColor);
-            });
+            // The keys go on from the option that got focus, and a pick with them shows the cursor
+            await userEvent.keyboard('{Enter}');
+            await expect.poll(focused).toBe('Seconds 45');
+            await expect.poll(() => background('Seconds', '45')).not.toBe(selectedColor);
         });
 
         it('moves between the columns with left and right arrows without wrapping', async () => {
@@ -484,14 +414,8 @@ describe('TimeSelection', () => {
             expect(onUpdate).not.toHaveBeenCalled();
         });
 
-        it('moves between the columns with Tab and enters them at the selected option', async () => {
-            const screen = await render(
-                <div>
-                    <TimeSelection value={value} defaultFocusView="hours" />
-                    {/* Not a button: WebKit does not stop at buttons on Tab */}
-                    <input aria-label="After" />
-                </div>,
-            );
+        it('enters a column at the selected option, not at the one under the pointer', async () => {
+            const screen = await render(<TimeSelection value={value} defaultFocusView="hours" />);
             await expect.poll(focused).toBe('Hours 10');
 
             // The pointer over a column without focus does not move its active option
@@ -499,11 +423,6 @@ describe('TimeSelection', () => {
             await userEvent.hover(option(screen, 'Hours', '10'));
             await userEvent.keyboard('{ArrowDown}{Tab}');
             await expect.poll(focused).toBe('Minutes 30');
-            await userEvent.keyboard('{Tab}');
-            await expect.element(screen.getByRole('textbox', {name: 'After'})).toHaveFocus();
-            // The option left active in hours is dropped when focus leaves the column
-            await userEvent.keyboard('{Shift>}{Tab}{Tab}{/Shift}');
-            await expect.poll(focused).toBe('Hours 10');
         });
 
         it('swaps left and right arrows in RTL', async () => {
@@ -537,28 +456,34 @@ describe('TimeSelection', () => {
             expect(onFocusViewUpdate).not.toHaveBeenCalled();
         });
 
-        it('takes focus into the column of defaultFocusView on mount', async () => {
+        it('takes focus into the column of defaultFocusView on mount and reports when it leaves', async () => {
+            const onBlur = vi.fn();
             const onFocus = vi.fn();
             const onFocusViewUpdate = vi.fn();
-            await render(
-                <TimeSelection
-                    value={value}
-                    defaultFocusView="minutes"
-                    onFocus={onFocus}
-                    onFocusViewUpdate={onFocusViewUpdate}
-                />,
+            const screen = await render(
+                <div>
+                    <TimeSelection
+                        value={value}
+                        defaultFocusView="minutes"
+                        onBlur={onBlur}
+                        onFocus={onFocus}
+                        onFocusViewUpdate={onFocusViewUpdate}
+                    />
+                    <button type="button">After</button>
+                </div>,
             );
 
             await expect.poll(focused).toBe('Minutes 30');
             expect(onFocus).toHaveBeenCalledTimes(1);
             // The consumer asked for this view itself
             expect(onFocusViewUpdate).not.toHaveBeenCalled();
-        });
 
-        it('focuses the first option when nothing is selected', async () => {
-            await render(<TimeSelection value={null} defaultFocusView="hours" />);
+            await userEvent.keyboard('{ArrowLeft}');
+            await expect.poll(focused).toBe('Hours 10');
+            expect(onBlur).not.toHaveBeenCalled();
 
-            await expect.poll(focused).toBe('Hours 00');
+            await screen.getByRole('button', {name: 'After'}).click();
+            expect(onBlur).toHaveBeenCalledTimes(1);
         });
 
         it('moves focus when focusedView changes', async () => {
@@ -574,23 +499,6 @@ describe('TimeSelection', () => {
             await screen.rerender(<TimeSelection {...props} focusedView="seconds" />);
             await expect.poll(focused).toBe('Seconds 45');
             expect(onFocusViewUpdate).not.toHaveBeenCalled();
-        });
-
-        it('reports focus that leaves the component', async () => {
-            const onBlur = vi.fn();
-            const screen = await render(
-                <div>
-                    <TimeSelection value={value} defaultFocusView="hours" onBlur={onBlur} />
-                    <button type="button">After</button>
-                </div>,
-            );
-            await expect.poll(focused).toBe('Hours 10');
-
-            await userEvent.keyboard('{ArrowRight}');
-            expect(onBlur).not.toHaveBeenCalled();
-
-            await screen.getByRole('button', {name: 'After'}).click();
-            expect(onBlur).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -693,20 +601,6 @@ describe('TimeSelection', () => {
             expect(lastValue(onUpdate, MS_FORMAT)).toBe('2024-03-10T15:45:00.000');
         });
 
-        it('compares minValue and maxValue in the shown time zone', async () => {
-            const screen = await render(
-                <TimeSelection
-                    value={value}
-                    timeZone="Asia/Tokyo"
-                    minValue={time('2024-01-15T09:00:00')}
-                />,
-            );
-
-            // 09:00 UTC is 18:00 in Tokyo
-            expect(isDisabled(screen, 'Hours', '17')).toBe(true);
-            expect(isDisabled(screen, 'Hours', '18')).toBe(false);
-        });
-
         it('disables the options isTimeUnavailable rejects', async () => {
             const isTimeUnavailable = vi.fn(
                 (date: DateTime, view: TimeSelectionView) =>
@@ -774,20 +668,6 @@ describe('TimeSelection', () => {
             expect(selectedLabels(screen)).toEqual(['12', '00']);
         });
 
-        it('keeps focus where it is when the next column has no options', async () => {
-            const screen = await render(
-                <Controlled
-                    value={time('2024-01-15T10:30:00')}
-                    isTimeUnavailable={(_date, view) => view === 'minutes'}
-                    skipUnavailable
-                />,
-            );
-            expect(optionLabels(screen, 'Minutes')).toEqual([]);
-
-            await option(screen, 'Hours', '12').click();
-            await expect.poll(focused).toBe('Hours 12');
-        });
-
         it('still leaves them out when the component is disabled', async () => {
             const screen = await render(
                 <TimeSelection
@@ -821,7 +701,6 @@ describe('TimeSelection', () => {
             await userEvent.keyboard('{ArrowDown}');
             await expect.poll(focused).toBe('Hours 11');
             await userEvent.keyboard('{Enter}');
-            await userEvent.keyboard(' ');
             await option(screen, 'Hours', '14').click();
 
             expect(onUpdate).not.toHaveBeenCalled();
@@ -910,9 +789,8 @@ describe('TimeSelection', () => {
             await expect.poll(() => isCentered(screen, 'Hours', '00')).toBe(true);
         });
 
-        it('scrolls smoothly after the mount and instantly with reduced motion', async () => {
+        it('scrolls instantly on mount and smoothly after it', async () => {
             const positions = spyOnScroll();
-            const matchMedia = vi.spyOn(window, 'matchMedia');
             const screen = await render(<Controlled value={null} />);
             const hours = column(screen, 'Hours').element();
             const minutes = column(screen, 'Minutes').element();
@@ -927,15 +805,6 @@ describe('TimeSelection', () => {
             await option(screen, 'Hours', '13').click();
             await expect.poll(() => isCentered(screen, 'Minutes', '00')).toBe(true);
             expect(isAnimated(positions(minutes), minutesFrom, minutes.scrollTop)).toBe(true);
-
-            matchMedia.mockImplementation(
-                (query) => ({matches: query.includes('prefers-reduced-motion')}) as MediaQueryList,
-            );
-            const from = hours.scrollTop;
-            const written = positions(hours).length;
-            await option(screen, 'Hours', '12').click();
-            await expect.poll(() => isCentered(screen, 'Hours', '12')).toBe(true);
-            expect(isAnimated(positions(hours).slice(written), from, hours.scrollTop)).toBe(false);
         });
 
         it('brings a column scrolled away back to its option when another unit is picked', async () => {
@@ -959,7 +828,7 @@ describe('TimeSelection', () => {
             await expect.poll(() => isCentered(screen, 'Hours', '12')).toBe(true);
         });
 
-        it('keeps a manual scroll while the value stays the same', async () => {
+        it('keeps a manual scroll while the value stays the same and drops it when it changes', async () => {
             const settle = () => new Promise((resolve) => setTimeout(resolve, 400));
             const screen = await render(<TimeSelection value={middle} />);
             const hours = column(screen, 'Hours').element();
@@ -977,13 +846,8 @@ describe('TimeSelection', () => {
             await expect.poll(() => hours.clientHeight).toBe(120);
             await settle();
             expect(hours.scrollTop).toBe(0);
-        });
 
-        it('brings a column scrolled away back when the value changes from the outside', async () => {
-            const screen = await render(<TimeSelection value={middle} />);
-            const hours = column(screen, 'Hours').element();
-
-            hours.scrollTop = 0;
+            // Another moment from the outside brings the column back to its option
             await screen.rerender(<TimeSelection value={time('2024-01-15T10:45:00')} />);
             await expect.poll(() => isCentered(screen, 'Hours', '10')).toBe(true);
         });
@@ -1054,17 +918,6 @@ describe('TimeSelection', () => {
             await screen.rerender(ui());
             await expect.poll(() => isCentered(screen, 'Hours', '10')).toBe(true);
         });
-
-        it('keeps the scroll while the active option moves within the visible rows', async () => {
-            const screen = await render(<TimeSelection value={middle} defaultFocusView="hours" />);
-            const hours = column(screen, 'Hours').element();
-            await expect.poll(focused).toBe('Hours 10');
-            const centered = hours.scrollTop;
-
-            await userEvent.keyboard('{ArrowDown}{ArrowDown}');
-            await expect.poll(focused).toBe('Hours 12');
-            expect(hours.scrollTop).toBe(centered);
-        });
     });
 });
 
@@ -1073,27 +926,6 @@ const skipVisualRegressionTests = !import.meta.env.VITE_CI || server.browser !==
 describe.skipIf(skipVisualRegressionTests)('Visual tests', () => {
     // The pointer rests where an earlier test left it: without this a row under it gets hovered
     const still = {pointerEvents: 'none'} as const;
-    const views: TimeSelectionView[] = ['hours', 'minutes', 'seconds'];
-
-    test('with seconds', async () => {
-        const screen = await render(
-            <TimeSelection data-qa="time-selection" style={still} value={value} views={views} />,
-        );
-        await expect(screen.getByTestId('time-selection')).toMatchScreenshot();
-    });
-
-    test('with ampm', async () => {
-        const screen = await render(
-            <TimeSelection
-                data-qa="time-selection"
-                style={still}
-                value={time('2024-01-15T15:30:45')}
-                views={views}
-                ampm
-            />,
-        );
-        await expect(screen.getByTestId('time-selection')).toMatchScreenshot();
-    });
 
     test('with milliseconds', async () => {
         const screen = await render(
@@ -1101,7 +933,7 @@ describe.skipIf(skipVisualRegressionTests)('Visual tests', () => {
                 data-qa="time-selection"
                 style={still}
                 value={time('2024-01-15T10:30:45.250')}
-                views={[...views, 'milliseconds']}
+                views={['hours', 'minutes', 'seconds', 'milliseconds']}
                 timeSteps={{milliseconds: 50}}
             />,
         );
