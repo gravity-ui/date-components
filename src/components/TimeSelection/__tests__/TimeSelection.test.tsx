@@ -4,7 +4,7 @@ import {dateTime} from '@gravity-ui/date-utils';
 import type {DateTime} from '@gravity-ui/date-utils';
 import {ThemeProvider} from '@gravity-ui/uikit';
 import {afterEach, describe, expect, it, test, vi} from 'vitest';
-import {userEvent} from 'vitest/browser';
+import {server, userEvent} from 'vitest/browser';
 import type {Locator} from 'vitest/browser';
 
 import {render} from '#test-utils/utils';
@@ -488,7 +488,8 @@ describe('TimeSelection', () => {
             const screen = await render(
                 <div>
                     <TimeSelection value={value} defaultFocusView="hours" />
-                    <button type="button">After</button>
+                    {/* Not a button: WebKit does not stop at buttons on Tab */}
+                    <input aria-label="After" />
                 </div>,
             );
             await expect.poll(focused).toBe('Hours 10');
@@ -499,7 +500,7 @@ describe('TimeSelection', () => {
             await userEvent.keyboard('{ArrowDown}{Tab}');
             await expect.poll(focused).toBe('Minutes 30');
             await userEvent.keyboard('{Tab}');
-            await expect.element(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+            await expect.element(screen.getByRole('textbox', {name: 'After'})).toHaveFocus();
             // The option left active in hours is dropped when focus leaves the column
             await userEvent.keyboard('{Shift>}{Tab}{Tab}{/Shift}');
             await expect.poll(focused).toBe('Hours 10');
@@ -1048,7 +1049,9 @@ describe('TimeSelection', () => {
     });
 });
 
-describe.skipIf(!import.meta.env.VITE_CI)('Visual tests', () => {
+const skipVisualRegressionTests = !import.meta.env.VITE_CI || server.browser !== 'chromium';
+
+describe.skipIf(skipVisualRegressionTests)('Visual tests', () => {
     // The pointer rests where an earlier test left it: without this a row under it gets hovered
     const still = {pointerEvents: 'none'} as const;
     const views: TimeSelectionView[] = ['hours', 'minutes', 'seconds'];
