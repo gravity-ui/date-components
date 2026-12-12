@@ -57,7 +57,7 @@ const [activePart, setActivePart] = React.useState<RangeTimePanelPart>('start');
 />
 ```
 
-Each field is a row: the label at the start, in the secondary text color, and the time at the end. The field of the active part is outlined with a thick blue line, the other field shows no border; an invalid field keeps its error border.
+Each field is a row that looks as [the field of `TimePanel`](../TimePanel/README.md#field): the label at the start and the time at the end. Only the field of the active part is outlined, the other field shows no border.
 
 ## Properties
 

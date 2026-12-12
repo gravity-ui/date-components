@@ -6,23 +6,24 @@ import {TextInput} from '@gravity-ui/uikit';
 
 import {useDateFieldProps, useDateFieldState} from '../DateField';
 import type {DateFieldProps} from '../DateField';
-import {b} from '../TimePanel/utils';
 import {mergeProps} from '../utils/mergeProps';
 
-interface RangeTimePanelFieldProps extends DateFieldProps {
+import {b} from './utils';
+
+interface TimePanelFieldProps extends DateFieldProps {
     active: boolean;
-    onRowFocus: () => void;
+    onRowFocus?: () => void;
     rowRef?: React.Ref<HTMLDivElement>;
 }
 
-/** A row of the range: a time field with the time at the end of its input */
-export function RangeTimePanelField({
+/** A field of a panel: a time field with the time at the end of its input */
+export function TimePanelField({
     active,
     className,
     onRowFocus,
     rowRef,
     ...props
-}: RangeTimePanelFieldProps) {
+}: TimePanelFieldProps) {
     const state = useDateFieldState(props);
     const {groupProps, inputProps} = useDateFieldProps(state, props);
 
@@ -30,7 +31,7 @@ export function RangeTimePanelField({
         <div
             {...mergeProps(groupProps, {onFocus: onRowFocus})}
             ref={rowRef}
-            className={b('field', {active, range: true}, className)}
+            className={b('field', {active}, className)}
         >
             <TextInput
                 {...inputProps}

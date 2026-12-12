@@ -11,23 +11,20 @@ $block: '.#{variables.$ns}time-panel';
     // The columns set the width, the fields take it
     width: min-content;
 
-    // Stretches the field it wraps
+    // Stretches the field it wraps. Only the field the columns edit shows its border; another field
+    // hides a border of the same width, so its text stays in place when the active field changes.
+    // An invalid field keeps its error border: uikit draws it without these variables
     &__field {
-        display: flex;
-        flex-direction: column;
-    }
-
-    // A row of a range: only the active row shows its border; the other row hides a border of the
-    // same width, so its text stays in place when the active row changes. An invalid field keeps
-    // its error border: uikit draws it without these variables
-    &__field_range {
         --g-text-input-border-color: transparent;
         --g-text-input-border-color-active: transparent;
         --g-text-input-border-color-hover: transparent;
         --g-text-input-border-width: 2px;
         --g-text-input-label-color: var(--g-color-text-secondary);
 
-        &#{$block}__field_active {
+        display: flex;
+        flex-direction: column;
+
+        &_active {
             --g-text-input-border-color: var(--g-color-line-info);
             --g-text-input-border-color-active: var(--g-color-line-info);
             --g-text-input-border-color-hover: var(--g-color-line-info);

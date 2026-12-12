@@ -5,6 +5,7 @@ import React from 'react';
 import type {DateTime} from '@gravity-ui/date-utils';
 import {useControlledState} from '@gravity-ui/uikit';
 
+import {TimePanelField} from '../TimePanel/TimePanelField';
 import {DEFAULT_VIEWS, b, getLastColumn, getTimeFormat} from '../TimePanel/utils';
 import {TimeSelection} from '../TimeSelection';
 import type {TimeSelectionView} from '../TimeSelection';
@@ -14,7 +15,6 @@ import {createPlaceholderRangeValue} from '../utils/dates';
 import {filterDOMProps} from '../utils/filterDOMProps';
 import {useDefaultTimeZone} from '../utils/useDefaultTimeZone';
 
-import {RangeTimePanelField} from './RangeTimePanelField';
 import type {RangeTimePanelPart, RangeTimePanelProps} from './types';
 
 import '../TimePanel/TimePanel.scss';
@@ -89,7 +89,7 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
 
     const format = getTimeFormat(views, ampm);
     const renderField = (part: RangeTimePanelPart) => (
-        <RangeTimePanelField
+        <TimePanelField
             {...(part === 'start' ? startFieldProps : endFieldProps)}
             active={!disabled && part === activePart}
             onRowFocus={() => setActivePart(part)}

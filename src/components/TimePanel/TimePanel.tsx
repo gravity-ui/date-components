@@ -3,10 +3,10 @@
 import type {DateTime} from '@gravity-ui/date-utils';
 import {useControlledState} from '@gravity-ui/uikit';
 
-import {DateField} from '../DateField';
 import {TimeSelection} from '../TimeSelection';
 import {filterDOMProps} from '../utils/filterDOMProps';
 
+import {TimePanelField} from './TimePanelField';
 import type {TimePanelProps} from './types';
 import {DEFAULT_VIEWS, b, getTimeFormat} from './utils';
 
@@ -38,8 +38,10 @@ export function TimePanel(props: TimePanelProps) {
 
     return (
         <div {...filterDOMProps(props)} className={b(null, className)} style={style}>
-            <DateField
+            <TimePanelField
                 {...fieldProps}
+                // The columns edit the field
+                active={!disabled}
                 format={getTimeFormat(views, ampm)}
                 value={value}
                 onUpdate={setValue}
