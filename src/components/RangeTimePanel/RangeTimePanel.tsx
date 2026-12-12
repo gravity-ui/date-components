@@ -73,12 +73,11 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
     const renderField = (part: RangeTimePanelPart) => (
         <div
             ref={part === 'end' ? endRef : undefined}
-            className={b('field')}
+            className={b('field', {inactive: part !== activePart})}
             onFocus={() => setActivePart(part)}
         >
             <DateField
                 {...(part === 'start' ? startFieldProps : endFieldProps)}
-                view={part === activePart ? 'normal' : 'clear'}
                 format={format}
                 value={value[part]}
                 onUpdate={(partValue) => {

@@ -17,6 +17,14 @@ $block: '.#{variables.$ns}time-panel';
         flex-direction: column;
     }
 
+    // The border of an inactive field is hidden, not removed, so its text stays in place. An
+    // invalid field keeps its error border: uikit draws it without these variables
+    &__field_inactive {
+        --g-text-input-border-color: transparent;
+        --g-text-input-border-color-active: transparent;
+        --g-text-input-border-color-hover: transparent;
+    }
+
     // The columns take the height left under the fields when the panel has one
     &__columns {
         flex: 1 1 auto;

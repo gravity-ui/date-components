@@ -32,7 +32,7 @@ const [value, setValue] = React.useState<RangeValue<DateTime | null>>({start: nu
 
 ## Active part
 
-The columns edit the active part, and its field is outlined. A focus in a field makes its part active, so does its clear button. A pick in the last column of the start — the last of the views, or AM/PM on the 12-hour clock — makes the end active and moves focus to the end field, at its first unit: a user goes through the start and then through the end.
+The columns edit the active part, and only its field shows a border; an invalid field keeps its error border. A focus in a field makes its part active, so does its clear button. A pick in the last column of the start — the last of the views, or AM/PM on the 12-hour clock — makes the end active and moves focus to the end field, at its first unit: a user goes through the start and then through the end.
 
 The active part can be controlled with `activePart` and `onActivePartUpdate`, or set initially with `defaultActivePart`. It is `start` by default.
 
