@@ -414,3 +414,23 @@ const customParser = (dateStr: string, format: string, timeZone?: string) => {
 | validationState     | Validation state                                                                                                     |                             `"invalid"`                              |                           |
 | value               | The value of the control                                                                                             |                          `DateTime` `null`                           |                           |
 | view                | The view of the control                                                                                              |                         `"normal"` `"clear"`                         |        `"normal"`         |
+
+## CSS API
+
+`DateField` is built on the uikit `TextInput`, so the variables of its [CSS API](https://gravity-ui.com/components/uikit/text-input) style the field too. `DateField` adds:
+
+| Name                        | Description                                                                                      | Default |
+| :-------------------------- | :----------------------------------------------------------------------------------------------- | :-----: |
+| `--g-date-field-text-align` | The alignment of the text in the input. The logical values `start` and `end` follow RTL as well. | `start` |
+
+Set them on the field's `className`, for example to put the text at the end of the field:
+
+```css
+.time-field {
+  --g-date-field-text-align: end;
+}
+```
+
+```tsx
+<DateField className="time-field" />
+```
