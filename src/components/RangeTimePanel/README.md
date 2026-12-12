@@ -59,21 +59,6 @@ const [activePart, setActivePart] = React.useState<RangeTimePanelPart>('start');
 
 Each field is a row: the label at the start, in the secondary text color, and the time at the end. The field of the active part is outlined with a thick blue line, the other field shows no border; an invalid field keeps its error border.
 
-The rows are styled with the CSS variables of the uikit `TextInput` and of `DateField` (see the [CSS API](../DateField/README.md#css-api) of `DateField`), so the `className` of a field can override them. For example, to put the time next to the label, set `--g-date-field-text-align`:
-
-```css
-.range-time-field {
-  --g-date-field-text-align: start;
-}
-```
-
-```tsx
-<RangeTimePanel
-  startFieldProps={{className: 'range-time-field', label: 'From'}}
-  endFieldProps={{className: 'range-time-field', label: 'To'}}
-/>
-```
-
 ## Properties
 
 | Name                                                             | Description                                                                                                          |                           Type                            |        Default         |

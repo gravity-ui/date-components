@@ -17,12 +17,10 @@ $block: '.#{variables.$ns}time-panel';
         flex-direction: column;
     }
 
-    // A row of a range: the label at the start, the time at the end. Only the active row shows
-    // its border; the other row hides a border of the same width, so its text stays in place when
-    // the active row changes. An invalid field keeps its error border: uikit draws it without
-    // these variables
+    // A row of a range: only the active row shows its border; the other row hides a border of the
+    // same width, so its text stays in place when the active row changes. An invalid field keeps
+    // its error border: uikit draws it without these variables
     &__field_range {
-        --g-date-field-text-align: end;
         --g-text-input-border-color: transparent;
         --g-text-input-border-color-active: transparent;
         --g-text-input-border-color-hover: transparent;

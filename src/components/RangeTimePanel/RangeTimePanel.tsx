@@ -5,7 +5,6 @@ import React from 'react';
 import type {DateTime} from '@gravity-ui/date-utils';
 import {useControlledState} from '@gravity-ui/uikit';
 
-import {DateField} from '../DateField';
 import {DEFAULT_VIEWS, b, getLastColumn, getTimeFormat} from '../TimePanel/utils';
 import {TimeSelection} from '../TimeSelection';
 import type {TimeSelectionView} from '../TimeSelection';
@@ -15,6 +14,7 @@ import {createPlaceholderRangeValue} from '../utils/dates';
 import {filterDOMProps} from '../utils/filterDOMProps';
 import {useDefaultTimeZone} from '../utils/useDefaultTimeZone';
 
+import {RangeTimePanelField} from './RangeTimePanelField';
 import type {RangeTimePanelPart, RangeTimePanelProps} from './types';
 
 import '../TimePanel/TimePanel.scss';
@@ -89,36 +89,33 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
 
     const format = getTimeFormat(views, ampm);
     const renderField = (part: RangeTimePanelPart) => (
-        <div
-            ref={part === 'end' ? endRef : undefined}
-            className={b('field', {active: !disabled && part === activePart, range: true})}
-            onFocus={() => setActivePart(part)}
-        >
-            <DateField
-                {...(part === 'start' ? startFieldProps : endFieldProps)}
-                format={format}
-                value={value[part]}
-                onUpdate={(partValue) => {
-                    // A typed end takes the end of its last unit, as a pick in the columns gives
-                    // and as RangeDateField does with its end
-                    setPartValue(
-                        part,
-                        part === 'end' && partValue ? endOfViews(partValue, views) : partValue,
-                    );
-                    // The clear button takes no focus, but the row is the one to fill now
-                    if (!partValue) {
-                        setActivePart(part);
-                    }
-                }}
-                placeholderValue={placeholder[part]}
-                minValue={minValue}
-                maxValue={maxValue}
-                timeZone={timeZone}
-                disabled={disabled}
-                readOnly={readOnly}
-                size={size}
-            />
-        </div>
+        <RangeTimePanelField
+            {...(part === 'start' ? startFieldProps : endFieldProps)}
+            active={!disabled && part === activePart}
+            onRowFocus={() => setActivePart(part)}
+            rowRef={part === 'end' ? endRef : undefined}
+            format={format}
+            value={value[part]}
+            onUpdate={(partValue) => {
+                // A typed end takes the end of its last unit, as a pick in the columns gives
+                // and as RangeDateField does with its end
+                setPartValue(
+                    part,
+                    part === 'end' && partValue ? endOfViews(partValue, views) : partValue,
+                );
+                // The clear button takes no focus, but the row is the one to fill now
+                if (!partValue) {
+                    setActivePart(part);
+                }
+            }}
+            placeholderValue={placeholder[part]}
+            minValue={minValue}
+            maxValue={maxValue}
+            timeZone={timeZone}
+            disabled={disabled}
+            readOnly={readOnly}
+            size={size}
+        />
     );
 
     const activeValue = value[activePart];
