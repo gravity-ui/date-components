@@ -5,14 +5,9 @@ import {action} from 'storybook/actions';
 
 import preview from '#.storybook/preview';
 
-import {block} from '../../../demo/utils/cn';
 import {timeZoneControl} from '../../../demo/utils/zones';
 import type {TimeSelectionView} from '../../TimeSelection';
 import {RangeTimePanel} from '../RangeTimePanel';
-
-import './RangeTimePanel.stories.scss';
-
-const b = block('range-time-panel');
 
 const meta = preview.meta({
     title: 'Components/RangeTimePanel',
@@ -62,8 +57,8 @@ export const Default = meta.story({
         );
     },
     args: {
-        endFieldProps: {className: b('field'), hasClear: true, label: 'To'},
-        startFieldProps: {className: b('field'), hasClear: true, label: 'From'},
+        endFieldProps: {hasClear: true, label: 'To'},
+        startFieldProps: {hasClear: true, label: 'From'},
         views: viewsPreset('hours, minutes, seconds'),
         onUpdate: (res) => {
             action('onUpdate')(res);
