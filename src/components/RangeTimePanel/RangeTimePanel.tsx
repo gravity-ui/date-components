@@ -8,6 +8,8 @@ import {useControlledState} from '@gravity-ui/uikit';
 import {DateField} from '../DateField';
 import {DEFAULT_VIEWS, b, getLastColumn, getTimeFormat} from '../TimePanel/utils';
 import {TimeSelection} from '../TimeSelection';
+import type {TimeSelectionView} from '../TimeSelection';
+import {getColumns} from '../TimeSelection/utils';
 import type {RangeValue} from '../types';
 import {createPlaceholderRangeValue} from '../utils/dates';
 import {filterDOMProps} from '../utils/filterDOMProps';
@@ -18,6 +20,19 @@ import type {RangeTimePanelPart, RangeTimePanelProps} from './types';
 import '../TimePanel/TimePanel.scss';
 
 const EMPTY_VALUE: RangeValue<DateTime | null> = {end: null, start: null};
+
+const VIEW_UNITS = {
+    hours: 'hour',
+    milliseconds: 'millisecond',
+    minutes: 'minute',
+    seconds: 'second',
+} as const;
+
+/** Moves the value to the end of the smallest unit of the views */
+function endOfViews(value: DateTime, views: TimeSelectionView[]) {
+    const column = getColumns(views, false).at(-1);
+    return column && column !== 'meridiem' ? value.endOf(VIEW_UNITS[column]) : value;
+}
 
 /** Focuses the field at its first section: a focus selects the section under the caret */
 function focusField(container: HTMLElement | null) {
@@ -66,7 +81,10 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
     const endRef = React.useRef<HTMLDivElement>(null);
 
     const setPartValue = (part: RangeTimePanelPart, partValue: DateTime | null) => {
-        setValue({...value, [part]: partValue});
+        const current = value[part];
+        if (partValue !== current && !(partValue && current && partValue.isSame(current))) {
+            setValue({...value, [part]: partValue});
+        }
     };
 
     const format = getTimeFormat(views, ampm);
@@ -81,7 +99,12 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
                 format={format}
                 value={value[part]}
                 onUpdate={(partValue) => {
-                    setPartValue(part, partValue);
+                    // A typed end takes the end of its last unit, as a pick in the columns gives
+                    // and as RangeDateField does with its end
+                    setPartValue(
+                        part,
+                        part === 'end' && partValue ? endOfViews(partValue, views) : partValue,
+                    );
                     // The clear button takes no focus, but the row is the one to fill now
                     if (!partValue) {
                         setActivePart(part);
@@ -107,9 +130,7 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
                 className={b('columns')}
                 value={activeValue}
                 onUpdate={(next, view) => {
-                    if (!activeValue || !next.isSame(activeValue)) {
-                        setPartValue(activePart, next);
-                    }
+                    setPartValue(activePart, next);
                     // The focus makes the end active
                     if (activePart === 'start' && view === getLastColumn(views, ampm)) {
                         focusField(endRef.current);

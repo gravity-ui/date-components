@@ -21,6 +21,8 @@ The value is an object with the `start` and the `end` of the range, each of them
 
 While a part is empty, a typed time or the first pick is applied to the date of `placeholderValue` (today by default): at the start of the day for the start, at the end of the day for the end. Picking `14` in the hours column for an empty end gives 14:59:59.999.
 
+A time typed into the end field is moved to the end of its last unit, as a pick in the columns leaves it: typing `14:00` gives 14:00:59.999.
+
 ```tsx
 import type {DateTime} from '@gravity-ui/date-utils';
 import type {RangeValue} from '@gravity-ui/date-components';

@@ -3,7 +3,7 @@ import React from 'react';
 import {dateTime} from '@gravity-ui/date-utils';
 import type {DateTime} from '@gravity-ui/date-utils';
 import {describe, expect, it, test, vi} from 'vitest';
-import {server} from 'vitest/browser';
+import {server, userEvent} from 'vitest/browser';
 import type {Locator} from 'vitest/browser';
 
 import {render} from '#test-utils/utils';
@@ -137,16 +137,30 @@ describe('RangeTimePanel', () => {
                 onUpdate={onUpdate}
             />,
         );
+        const clearEnd = () => screen.getByRole('button', {name: 'Clear'}).last().click();
 
-        await screen.getByRole('button', {name: 'Clear'}).last().click();
+        await clearEnd();
         expect(lastValue(onUpdate)).toEqual({end: null, start: '2024-01-15T10:30:00.000'});
         await option(screen, 'Hours', '20').click();
         expect(lastValue(onUpdate).end).toBe('2024-01-15T20:59:59.999');
 
+        // A typed end takes the end of its last unit too
+        await clearEnd();
+        const end = field(screen, 'To');
+        end.setSelectionRange(0, 0);
+        end.focus();
+        await userEvent.keyboard('1400');
+        expect(lastValue(onUpdate).end).toBe('2024-01-15T14:00:59.999');
+        const calls = onUpdate.mock.calls.length;
+
+        // Leaving the end field does not move it to the start of the minute
         await screen.getByRole('button', {name: 'Clear'}).first().click();
-        expect(lastValue(onUpdate).start).toBe(null);
         await option(screen, 'Hours', '09').click();
-        expect(lastValue(onUpdate).start).toBe('2024-01-15T09:00:00.000');
+        expect(lastValue(onUpdate)).toEqual({
+            end: '2024-01-15T14:00:59.999',
+            start: '2024-01-15T09:00:00.000',
+        });
+        expect(onUpdate).toHaveBeenCalledTimes(calls + 2);
     });
 });
 
