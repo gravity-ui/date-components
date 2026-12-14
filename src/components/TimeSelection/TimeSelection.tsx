@@ -46,14 +46,14 @@ interface CenterOptions {
     items: TimeSelectionItem[];
     selectedId: string | undefined;
     size: ListSize;
-    valueChanged: boolean;
+    valueKey: string;
 }
 
 function centerSelectedOption(
     container: HTMLElement | null,
     list: ListApi | null,
     state: ScrollState,
-    {items, selectedId, size, valueChanged}: CenterOptions,
+    {items, selectedId, size, valueKey}: CenterOptions,
 ): ScrollState {
     if (!container || !list) {
         return state;
@@ -69,8 +69,9 @@ function centerSelectedOption(
         return {shown: true};
     }
     // Options left out above the row and another size move it
-    const target = `${selectedId}|${items.findIndex((item) => item.id === selectedId)}|${size}`;
-    if (target !== state.scrolledTo || valueChanged) {
+    const index = items.findIndex((item) => item.id === selectedId);
+    const target = `${valueKey}|${selectedId}|${index}|${size}`;
+    if (target !== state.scrolledTo) {
         list.scrollToItem(selectedId, {
             align: 'center',
             behavior: state.shown ? 'smooth' : 'instant',
@@ -139,15 +140,23 @@ function TimeSelectionColumnView({
     // column is not a reason to scroll: that would undo a manual scroll
     const [laidOut, setLaidOut] = React.useState(true);
 
-    const scrolledValueKeyRef = React.useRef(valueKey);
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+            return;
+        }
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            event.preventDefault();
+            const forward = (event.key === 'ArrowRight') === (direction !== 'rtl');
+            onMove(column, forward ? 1 : -1);
+        }
+    };
+
     useLayoutEffect(() => {
-        const valueChanged = scrolledValueKeyRef.current !== valueKey;
-        scrolledValueKeyRef.current = valueKey;
         scrollStateRef.current = centerSelectedOption(
             containerRef.current,
             listRef.current,
             scrollStateRef.current,
-            {items, selectedId, size, valueChanged},
+            {items, selectedId, size, valueKey},
         );
     }, [items, laidOut, selectedId, size, valueKey]);
 
@@ -160,17 +169,6 @@ function TimeSelectionColumnView({
         observer.observe(container);
         return () => observer.disconnect();
     }, []);
-
-    const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
-        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
-            return;
-        }
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-            event.preventDefault();
-            const forward = (event.key === 'ArrowRight') === (direction !== 'rtl');
-            onMove(column, forward ? 1 : -1);
-        }
-    };
 
     return (
         <List
@@ -220,27 +218,17 @@ export function TimeSelection(props: TimeSelectionProps) {
         TimeSelectionView | null,
         TimeSelectionView
     >(props.focusedView, props.defaultFocusView ?? null, props.onFocusViewUpdate);
-    React.useEffect(() => {
-        if (focusedView) {
-            focusColumn(listsRef.current, focusedView);
-        }
-    }, [focusedView]);
-
     // Focus moves after the picked value is rendered: the pick may change what is selected in
-    // the next column (the value is kept within the range, the first pick fills every unit).
-    // The pick brings the column back to its option itself, so the focus does not scroll
+    // the next column (the value is kept within the range, the first pick fills every unit)
     const [focusRequest, setFocusRequest] = React.useState<{
         column: TimeSelectionColumn;
         focusVisible: boolean;
     }>();
-    useLayoutEffect(() => {
-        if (focusRequest) {
-            focusColumn(listsRef.current, focusRequest.column, {
-                focusVisible: focusRequest.focusVisible,
-                scroll: 'none',
-            });
-        }
-    }, [focusRequest]);
+    const [pickCount, setPickCount] = React.useState(0);
+    const {focusWithinProps} = useFocusWithin({
+        onBlurWithin: props.onBlur,
+        onFocusWithin: props.onFocus,
+    });
 
     const getNeighbor = (column: TimeSelectionColumn, offset: -1 | 1) => {
         const index = state.columns.findIndex((entry) => entry.column === column);
@@ -260,7 +248,6 @@ export function TimeSelection(props: TimeSelectionProps) {
         }
     };
 
-    const [pickCount, setPickCount] = React.useState(0);
     const handleSelect = (
         column: TimeSelectionColumn,
         item: TimeSelectionItem,
@@ -279,10 +266,21 @@ export function TimeSelection(props: TimeSelectionProps) {
         }
     };
 
-    const {focusWithinProps} = useFocusWithin({
-        onBlurWithin: props.onBlur,
-        onFocusWithin: props.onFocus,
-    });
+    React.useEffect(() => {
+        if (focusedView) {
+            focusColumn(listsRef.current, focusedView);
+        }
+    }, [focusedView]);
+
+    // The pick brings the column back to its option itself, so the focus does not scroll
+    useLayoutEffect(() => {
+        if (focusRequest) {
+            focusColumn(listsRef.current, focusRequest.column, {
+                focusVisible: focusRequest.focusVisible,
+                scroll: 'none',
+            });
+        }
+    }, [focusRequest]);
 
     return (
         <div
