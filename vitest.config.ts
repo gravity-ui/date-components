@@ -9,7 +9,7 @@ process.env.VITE_CI = process.env.CI || '';
 
 export default defineConfig({
     test: {
-        reporters: ['default', ['html', {outputFile: './reports/html/index.html'}]],
+        reporters: ['default', ['html', {outputDir: './reports/html'}]],
         coverage: {
             reporter: ['text', 'json', 'json-summary', 'lcov'],
             reportsDirectory: './reports/coverage',
