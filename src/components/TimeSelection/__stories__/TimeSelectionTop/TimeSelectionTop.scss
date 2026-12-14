@@ -1,0 +1,15 @@
+@use '../../../variables';
+
+$block: '.#{variables.$ns}time-selection';
+
+// The selected option goes to the top of its column: no room above the first row, and room
+// below the last one so that it reaches the top too
+#{$block}_top #{$block}__column {
+    &::before {
+        content: none;
+    }
+
+    &::after {
+        height: calc(100% - var(--_--row-height));
+    }
+}
