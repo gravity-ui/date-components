@@ -11,7 +11,7 @@ import {render} from '#test-utils/utils';
 import {cleanString} from '../../DateField/utils';
 import type {RangeValue} from '../../types';
 import {RangeTimePanel} from '../RangeTimePanel';
-import type {RangeTimePanelProps} from '../types';
+import type {RangeTimePanelPart, RangeTimePanelProps} from '../types';
 
 type Scope = {getByRole: Locator['getByRole']};
 
@@ -62,10 +62,16 @@ function lastValue(onUpdate: ReturnType<typeof vi.fn>) {
 }
 
 function Controlled(props: RangeTimePanelProps) {
+    const [activePart, setActivePart] = React.useState<RangeTimePanelPart>('start');
     const [current, setCurrent] = React.useState(props.value ?? {end: null, start: null});
     return (
         <RangeTimePanel
             {...props}
+            activePart={activePart}
+            onActivePartUpdate={(part) => {
+                setActivePart(part);
+                props.onActivePartUpdate?.(part);
+            }}
             value={current}
             onUpdate={(next) => {
                 setCurrent(next);
@@ -154,7 +160,8 @@ describe('RangeTimePanel', () => {
         expect(end.labels).toHaveLength(0);
     });
 
-    it('empties a part with the clear button and fills it from its placeholder', async () => {
+    it('empties a part with the clear button, focuses its field and fills it from its placeholder', async () => {
+        const onActivePartUpdate = vi.fn();
         const onUpdate = vi.fn();
         const screen = await render(
             <Controlled
@@ -162,33 +169,43 @@ describe('RangeTimePanel', () => {
                 placeholderValue={time('2024-01-15T12:00:00')}
                 startFieldProps={{hasClear: true, label: 'From'}}
                 endFieldProps={{hasClear: true, label: 'To'}}
+                onActivePartUpdate={onActivePartUpdate}
                 onUpdate={onUpdate}
             />,
         );
+        const clearStart = () => screen.getByRole('button', {name: 'Clear'}).first().click();
         const clearEnd = () => screen.getByRole('button', {name: 'Clear'}).last().click();
 
+        field(screen, 'From').focus();
         await clearEnd();
         expect(lastValue(onUpdate)).toEqual({end: null, start: '2024-01-15T10:30:00.000'});
-        await option(screen, 'Hours', '20').click();
-        expect(lastValue(onUpdate).end).toBe('2024-01-15T20:59:59.999');
+        expect(document.activeElement).toBe(field(screen, 'To'));
+        expect(onActivePartUpdate.mock.calls).toEqual([['end']]);
 
-        // A typed end takes the end of its last unit too
-        await clearEnd();
-        const end = field(screen, 'To');
-        end.setSelectionRange(0, 0);
-        end.focus();
+        // Typing edits the end, and a typed end takes the end of its last unit
         await userEvent.keyboard('1400');
-        expect(lastValue(onUpdate).end).toBe('2024-01-15T14:00:59.999');
+        expect(lastValue(onUpdate)).toEqual({
+            end: '2024-01-15T14:00:59.999',
+            start: '2024-01-15T10:30:00.000',
+        });
+        await expect.poll(() => selectedLabels(screen)).toEqual(['14', '00']);
         const calls = onUpdate.mock.calls.length;
 
         // Leaving the end field does not move it to the start of the minute
-        await screen.getByRole('button', {name: 'Clear'}).first().click();
+        await clearStart();
         await option(screen, 'Hours', '09').click();
         expect(lastValue(onUpdate)).toEqual({
             end: '2024-01-15T14:00:59.999',
             start: '2024-01-15T09:00:00.000',
         });
         expect(onUpdate).toHaveBeenCalledTimes(calls + 2);
+
+        // The focus leaves a column for the field
+        await clearEnd();
+        expect(document.activeElement).toBe(field(screen, 'To'));
+        expect(onActivePartUpdate.mock.calls).toEqual([['end'], ['start'], ['end']]);
+        await option(screen, 'Hours', '20').click();
+        expect(lastValue(onUpdate).end).toBe('2024-01-15T20:59:59.999');
     });
 });
 

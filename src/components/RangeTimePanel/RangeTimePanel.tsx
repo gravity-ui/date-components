@@ -35,10 +35,13 @@ function endOfViews(value: DateTime, views: TimeSelectionView[]) {
     return column && column !== 'meridiem' ? value.endOf(VIEW_UNITS[column]) : value;
 }
 
-/** Focuses the field at its first section: a focus selects the section under the caret */
+/**
+ * Focuses the field at its first section, unless it has the focus: a focus selects the section
+ * under the caret
+ */
 function focusField(container: HTMLElement | null) {
     const input = container?.querySelector('input');
-    if (input) {
+    if (input && input !== input.ownerDocument.activeElement) {
         input.setSelectionRange(0, 0);
         input.focus();
     }
@@ -80,7 +83,10 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
         timeZone,
     });
 
-    const endRef = React.useRef<HTMLDivElement>(null);
+    const fieldRefs = {
+        end: React.useRef<HTMLDivElement>(null),
+        start: React.useRef<HTMLDivElement>(null),
+    };
 
     const setPartValue = (part: RangeTimePanelPart, partValue: DateTime | null) => {
         const current = value[part];
@@ -101,7 +107,7 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
             labelTwin={labels[part === 'start' ? 'end' : 'start']}
             active={!disabled && part === activePart}
             onRowFocus={() => setActivePart(part)}
-            rowRef={part === 'end' ? endRef : undefined}
+            rowRef={fieldRefs[part]}
             format={format}
             value={value[part]}
             onUpdate={(partValue) => {
@@ -111,9 +117,11 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
                     part,
                     part === 'end' && partValue ? endOfViews(partValue, views) : partValue,
                 );
-                // The clear button takes no focus, but the row is the one to fill now
+                // The clear button takes no focus: moving it into the field makes the part active,
+                // so typing and the columns edit the same part. Erasing the field from the keyboard
+                // leaves the caret where it is
                 if (!partValue) {
-                    setActivePart(part);
+                    focusField(fieldRefs[part].current);
                 }
             }}
             placeholderValue={placeholder[part]}
@@ -140,7 +148,7 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
                     setPartValue(activePart, next);
                     // The focus makes the end active
                     if (activePart === 'start' && view === getLastColumn(views, ampm)) {
-                        focusField(endRef.current);
+                        focusField(fieldRefs.end.current);
                     }
                 }}
                 placeholderValue={placeholder[activePart]}
