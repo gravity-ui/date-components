@@ -38,6 +38,16 @@ function selectedLabels(scope: Scope) {
         .map((element) => element.textContent);
 }
 
+/** Whether the option is in the middle of the visible part of its column */
+function isCentered(scope: Scope, columnName: string, name: string) {
+    const column = scope
+        .getByRole('listbox', {name: columnName, exact: true})
+        .element()
+        .getBoundingClientRect();
+    const row = option(scope, columnName, name).element().getBoundingClientRect();
+    return Math.abs(row.top - column.top - (column.bottom - row.bottom)) <= 1;
+}
+
 function field(scope: Scope, name: string) {
     return scope.getByRole('textbox', {name}).element() as HTMLInputElement;
 }
@@ -85,6 +95,8 @@ describe('RangeTimePanel', () => {
 
         field(screen, 'To').focus();
         await expect.poll(() => selectedLabels(screen)).toEqual(['18', '45']);
+        // The columns stand at the value of the new part at once, without a scroll animation
+        expect(isCentered(screen, 'Hours', '18')).toBe(true);
 
         await option(screen, 'Hours', '20').click();
         expect(lastValue(onUpdate)).toEqual({

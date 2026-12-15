@@ -132,6 +132,8 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
             {renderField('start')}
             {renderField('end')}
             <TimeSelection
+                // New columns stand at the value of the new part at once, without a scroll
+                key={activePart}
                 className={b('columns')}
                 value={activeValue}
                 onUpdate={(next, view) => {
