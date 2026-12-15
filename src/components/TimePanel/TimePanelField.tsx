@@ -31,7 +31,11 @@ export function TimePanelField({
     const id = useUniqId();
 
     return (
-        <div ref={rowRef} className={b('field', {active})} onFocus={onRowFocus}>
+        <div
+            ref={rowRef}
+            className={b('field', {active, disabled: props.disabled})}
+            onFocus={onRowFocus}
+        >
             <DateField
                 {...props}
                 id={id}

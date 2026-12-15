@@ -29,6 +29,12 @@ $block: '.#{variables.$ns}time-panel';
             --g-text-input-border-color-active: var(--g-color-line-info);
             --g-text-input-border-color-hover: var(--g-color-line-info);
         }
+
+        // The text is grey without the focus. A disabled field keeps the text color of uikit: the
+        // variable would replace it
+        &:not(:focus-within, &_disabled) {
+            --g-text-input-text-color: var(--g-color-text-secondary);
+        }
     }
 
     // The label of a uikit input: its spacing for the size is 8px or 12px before the text and 4px
