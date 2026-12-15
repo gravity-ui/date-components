@@ -48,12 +48,14 @@ const [activePart, setActivePart] = React.useState<RangeTimePanelPart>('start');
 
 ## Fields
 
-`startFieldProps` and `endFieldProps` are passed to the fields of the start and the end: `className`, `endContent`, `hasClear`, `label`, `placeholder` and `startContent`. See [`DateField`](../DateField/README.md). The texts of the rows go to `label`; the clear button empties its part.
+`startFieldProps` and `endFieldProps` are passed to the fields of the start and the end: `className`, `endContent`, `hasClear`, `label`, `placeholder` and `startContent`. See [`DateField`](../DateField/README.md). The clear button empties its part.
+
+The fields are labelled "From" and "To" by default, translated as the other texts of the components (see [Localization](../../../README.md#localization)). A `label` replaces the default one; an empty string leaves its field without a label.
 
 ```tsx
 <RangeTimePanel
-  startFieldProps={{hasClear: true, label: 'From'}}
-  endFieldProps={{hasClear: true, label: 'To'}}
+  startFieldProps={{hasClear: true, label: 'Start'}}
+  endFieldProps={{hasClear: true, label: 'End'}}
 />
 ```
 
@@ -69,7 +71,7 @@ Each field looks as [the field of `TimePanel`](../TimePanel/README.md#field). Bo
 | [defaultActivePart](#active-part)                                | The part of the range the columns edit initially                                                                     |                     `"start"` `"end"`                     |       `"start"`        |
 | [defaultValue](#value)                                           | Sets the initial value for uncontrolled component.                                                                   |              `RangeValue<DateTime \| null>`               |                        |
 | [disabled](../TimePanel/README.md#disabled)                      | Indicates that the user cannot interact with the control                                                             |                         `boolean`                         |        `false`         |
-| [endFieldProps](#fields)                                         | Props of the end field                                                                                               |                         `object`                          |                        |
+| [endFieldProps](#fields)                                         | Props of the end field, labelled "To" by default                                                                     |                         `object`                          |                        |
 | id                                                               | The control's `id` attribute                                                                                         |                         `string`                          |                        |
 | [isTimeUnavailable](../TimeSelection/README.md#unavailable-time) | Callback that is called for each option of a column. If it returns true, then the option is unavailable.             | `((value: DateTime, view: TimeSelectionView) => boolean)` |                        |
 | [maxValue](../TimePanel/README.md#min-and-max-value)             | The maximum allowed date and time that a user may select.                                                            |                        `DateTime`                         |                        |
@@ -79,7 +81,7 @@ Each field looks as [the field of `TimePanel`](../TimePanel/README.md#field). Bo
 | [placeholderValue](#value)                                       | The date of the parts that are empty                                                                                 |                        `DateTime`                         |         today          |
 | [readOnly](../TimePanel/README.md#readonly)                      | Whether the value is immutable.                                                                                      |                         `boolean`                         |        `false`         |
 | [size](../TimePanel/README.md#size)                              | The size of the fields and of the rows of the columns                                                                |                 `"s"` `"m"` `"l"` `"xl"`                  |         `"m"`          |
-| [startFieldProps](#fields)                                       | Props of the start field                                                                                             |                         `object`                          |                        |
+| [startFieldProps](#fields)                                       | Props of the start field, labelled "From" by default                                                                 |                         `object`                          |                        |
 | style                                                            | Sets inline style for the element.                                                                                   |                      `CSSProperties`                      |                        |
 | [timeSteps](../TimeSelection/README.md#steps)                    | Steps between the options of a column                                                                                |       `Partial<Record<TimeSelectionView, number>>`        |                        |
 | [timeZone](../TimePanel/README.md#time-zone)                     | Sets the time zone. [Learn more about time zones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones#List) |                         `string`                          |                        |

@@ -57,8 +57,8 @@ export const Default = meta.story({
         );
     },
     args: {
-        endFieldProps: {hasClear: true, label: 'To'},
-        startFieldProps: {hasClear: true, label: 'From'},
+        endFieldProps: {hasClear: true},
+        startFieldProps: {hasClear: true},
         views: viewsPreset('hours, minutes, seconds'),
         onUpdate: (res) => {
             action('onUpdate')(res);

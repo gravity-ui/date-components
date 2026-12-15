@@ -15,6 +15,7 @@ import {createPlaceholderRangeValue} from '../utils/dates';
 import {filterDOMProps} from '../utils/filterDOMProps';
 import {useDefaultTimeZone} from '../utils/useDefaultTimeZone';
 
+import {i18n} from './i18n';
 import type {RangeTimePanelPart, RangeTimePanelProps} from './types';
 
 import '../TimePanel/TimePanel.scss';
@@ -60,6 +61,7 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
         views = DEFAULT_VIEWS,
     } = props;
 
+    const {t} = i18n.useTranslation();
     const [value, setValue] = useControlledState(
         props.value,
         props.defaultValue ?? EMPTY_VALUE,
@@ -87,7 +89,10 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
         }
     };
 
-    const labels = {end: endFieldProps?.label, start: startFieldProps?.label};
+    const labels = {
+        end: endFieldProps?.label ?? t('To'),
+        start: startFieldProps?.label ?? t('From'),
+    };
     const format = getTimeFormat(views, ampm);
     const renderField = (part: RangeTimePanelPart) => (
         <TimePanelField
