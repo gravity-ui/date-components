@@ -40,8 +40,6 @@ export function TimePanel(props: TimePanelProps) {
         <div {...filterDOMProps(props)} className={b(null, className)} style={style}>
             <TimePanelField
                 {...fieldProps}
-                // The columns edit the field
-                active={!disabled}
                 format={getTimeFormat(views, ampm)}
                 value={value}
                 onUpdate={setValue}

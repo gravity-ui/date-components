@@ -11,8 +11,8 @@ $block: '.#{variables.$ns}time-panel';
     // The columns set the width, the fields take it
     width: min-content;
 
-    // Stretches the field it wraps. Only the field the columns edit shows its border; another field
-    // hides a border of the same width, so its text stays in place when the active field changes.
+    // Stretches the field it wraps. The active field of a range and a field with the focus show their
+    // border; other fields hide a border of the same width, so the text stays in place when it shows.
     // An invalid field keeps its error border: uikit draws it without these variables
     &__field {
         --g-text-input-border-color: transparent;
@@ -23,7 +23,8 @@ $block: '.#{variables.$ns}time-panel';
         display: flex;
         flex-direction: column;
 
-        &_active {
+        &_active,
+        &:focus-within {
             --g-text-input-border-color: var(--g-color-line-info);
             --g-text-input-border-color-active: var(--g-color-line-info);
             --g-text-input-border-color-hover: var(--g-color-line-info);

@@ -59,7 +59,7 @@ The fields are labelled "From" and "To" by default, translated as the other text
 />
 ```
 
-Each field looks as [the field of `TimePanel`](../TimePanel/README.md#field). Both labels are as wide as the longer one, so the times of the two fields start at the same place. Only the field of the active part is outlined, the other field shows no border.
+Each field looks as [the field of `TimePanel`](../TimePanel/README.md#field). Both labels are as wide as the longer one, so the times of the two fields start at the same place. Only the field of the active part is outlined, with the focus or without it; the other field shows no border.
 
 ## Properties
 

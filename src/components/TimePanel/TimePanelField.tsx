@@ -10,7 +10,8 @@ import type {DateFieldProps} from '../DateField';
 import {b} from './utils';
 
 interface TimePanelFieldProps extends DateFieldProps {
-    active: boolean;
+    /** Outlines the field without the focus too */
+    active?: boolean;
     /** The label of the other field of a range: the label takes its width too */
     labelTwin?: string;
     onRowFocus?: () => void;

@@ -58,7 +58,7 @@ const [value, setValue] = React.useState<DateTime | null>(null);
 <TimePanel fieldProps={{hasClear: true, label: 'Time'}} />
 ```
 
-The label is shown at the start of the field, before `startContent`, in the secondary text color, and names the field. The columns edit the field, so it is outlined with a thick blue line, as the field of the active part of [`RangeTimePanel`](../RangeTimePanel/README.md#fields); an invalid field keeps its error border.
+The label is shown at the start of the field, before `startContent`, in the secondary text color, and names the field. The field is outlined with a thick blue line while it has the focus and shows no border without it; an invalid field keeps its error border.
 
 ## Size
 
