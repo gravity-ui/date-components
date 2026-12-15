@@ -2,43 +2,55 @@
 
 import React from 'react';
 
-import {TextInput} from '@gravity-ui/uikit';
+import {useUniqId} from '@gravity-ui/uikit';
 
-import {useDateFieldProps, useDateFieldState} from '../DateField';
+import {DateField} from '../DateField';
 import type {DateFieldProps} from '../DateField';
-import {mergeProps} from '../utils/mergeProps';
 
 import {b} from './utils';
 
 interface TimePanelFieldProps extends DateFieldProps {
     active: boolean;
+    /** The label of the other field of a range: the label takes its width too */
+    labelTwin?: string;
     onRowFocus?: () => void;
     rowRef?: React.Ref<HTMLDivElement>;
 }
 
-/** A field of a panel: a time field with the time at the end of its input */
+/** A field of a panel, with the label of the panel at its start */
 export function TimePanelField({
     active,
-    className,
+    label,
+    labelTwin,
     onRowFocus,
     rowRef,
+    startContent,
     ...props
 }: TimePanelFieldProps) {
-    const state = useDateFieldState(props);
-    const {groupProps, inputProps} = useDateFieldProps(state, props);
+    const id = useUniqId();
 
     return (
-        <div
-            {...mergeProps(groupProps, {onFocus: onRowFocus})}
-            ref={rowRef}
-            className={b('field', {active}, className)}
-        >
-            <TextInput
-                {...inputProps}
-                controlProps={{
-                    ...inputProps.controlProps,
-                    style: {...inputProps.controlProps?.style, textAlign: 'end'},
-                }}
+        <div ref={rowRef} className={b('field', {active})} onFocus={onRowFocus}>
+            <DateField
+                {...props}
+                id={id}
+                startContent={
+                    label ? (
+                        <React.Fragment>
+                            <label htmlFor={id} className={b('label', {size: props.size ?? 'm'})}>
+                                <span className={b('label-text')}>{label}</span>
+                                {labelTwin ? (
+                                    <span className={b('label-text', {twin: true})} aria-hidden>
+                                        {labelTwin}
+                                    </span>
+                                ) : null}
+                            </label>
+                            {startContent}
+                        </React.Fragment>
+                    ) : (
+                        startContent
+                    )
+                }
             />
         </div>
     );

@@ -87,10 +87,13 @@ export function RangeTimePanel(props: RangeTimePanelProps) {
         }
     };
 
+    const labels = {end: endFieldProps?.label, start: startFieldProps?.label};
     const format = getTimeFormat(views, ampm);
     const renderField = (part: RangeTimePanelPart) => (
         <TimePanelField
             {...(part === 'start' ? startFieldProps : endFieldProps)}
+            label={labels[part]}
+            labelTwin={labels[part === 'start' ? 'end' : 'start']}
             active={!disabled && part === activePart}
             onRowFocus={() => setActivePart(part)}
             rowRef={part === 'end' ? endRef : undefined}

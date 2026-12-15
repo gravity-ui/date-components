@@ -30,8 +30,8 @@ function selectedLabels(scope: Scope) {
         .map((element) => element.textContent);
 }
 
-function field(scope: Scope) {
-    return scope.getByRole('textbox').element() as HTMLInputElement;
+function field(scope: Scope, name?: string) {
+    return scope.getByRole('textbox', {name}).element() as HTMLInputElement;
 }
 
 /** Focuses the field at its first section */
@@ -48,7 +48,11 @@ describe('TimePanel', () => {
     it('edits the time of one value with the field and the columns', async () => {
         const onUpdate = vi.fn();
         const screen = await render(
-            <TimePanel defaultValue={time('2024-01-15T10:30:00')} onUpdate={onUpdate} />,
+            <TimePanel
+                defaultValue={time('2024-01-15T10:30:00')}
+                fieldProps={{label: 'Time'}}
+                onUpdate={onUpdate}
+            />,
         );
 
         // A pick of the selected option changes nothing
@@ -57,9 +61,9 @@ describe('TimePanel', () => {
 
         await option(screen, 'Hours', '14').click();
         expect(lastValue(onUpdate)).toBe('2024-01-15T14:30:00.000');
-        expect(cleanString(field(screen).value)).toBe('14:30');
+        expect(cleanString(field(screen, 'Time').value)).toBe('14:30');
 
-        focusField(field(screen));
+        focusField(field(screen, 'Time'));
         await userEvent.keyboard('09');
         expect(lastValue(onUpdate)).toBe('2024-01-15T09:30:00.000');
         expect(selectedLabels(screen)).toEqual(['09', '30']);

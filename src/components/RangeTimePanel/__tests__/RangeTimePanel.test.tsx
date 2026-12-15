@@ -126,6 +126,15 @@ describe('RangeTimePanel', () => {
         },
     );
 
+    it('makes both labels as wide as the longer one', async () => {
+        const screen = await render(<RangeTimePanel {...labels} />);
+        const width = (name: string) =>
+            field(screen, name).labels?.[0]?.getBoundingClientRect().width;
+
+        expect(width('From')).toBeGreaterThan(0);
+        expect(width('To')).toBe(width('From'));
+    });
+
     it('empties a part with the clear button and fills it from its placeholder', async () => {
         const onUpdate = vi.fn();
         const screen = await render(
