@@ -1,9 +1,12 @@
 import type {DateTime} from '@gravity-ui/date-utils';
-import type {ListSize} from '@gravity-ui/uikit';
+import type {TextInputSize} from '@gravity-ui/uikit';
 
 import type {AccessibilityProps, DomProps, FocusEvents, StyleProps} from '../types';
 
 export type TimeSelectionView = 'hours' | 'minutes' | 'seconds' | 'milliseconds';
+
+/** What has changed the value: a click on an option, a key or a scroll of a column */
+export type TimeSelectionUpdateSource = 'click' | 'keyboard' | 'scroll';
 
 export interface TimeSelectionProps extends DomProps, StyleProps, AccessibilityProps, FocusEvents {
     /**
@@ -37,10 +40,15 @@ export interface TimeSelectionProps extends DomProps, StyleProps, AccessibilityP
     /** Handler that is called when focus moves to another column. */
     onFocusViewUpdate?: (view: TimeSelectionView) => void;
     /**
-     * Handler that is called when an option is picked, the selected one included. `view` is the
-     * column of the option, `meridiem` for the AM/PM column.
+     * Handler that is called when an option is picked: with a click (the selected option
+     * included), a key or a scroll that stops at it. `view` is the column of the option,
+     * `meridiem` for the AM/PM column, and `source` is what has picked it.
      */
-    onUpdate?: (value: DateTime, view: TimeSelectionView | 'meridiem') => void;
+    onUpdate?: (
+        value: DateTime,
+        view: TimeSelectionView | 'meridiem',
+        source: TimeSelectionUpdateSource,
+    ) => void;
     /**
      * The date and the units that are not picked yet while the value is empty. When the first
      * pick lands out of `minValue` and `maxValue` with them, they are taken from the bound.
@@ -50,10 +58,10 @@ export interface TimeSelectionProps extends DomProps, StyleProps, AccessibilityP
     /** Whether the value is immutable. */
     readOnly?: boolean;
     /**
-     * The size of the rows, the size of the uikit `List`.
+     * The size of the rows, the same as the size of a text field.
      * @default 'm'
      */
-    size?: ListSize;
+    size?: TextInputSize;
     /**
      * Whether to leave the unavailable options out instead of showing them as disabled.
      * @default false

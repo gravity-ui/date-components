@@ -49,7 +49,7 @@ function getUnitValues(column: TimeSelectionColumn, ampm: boolean, step: number 
     return values;
 }
 
-function getItemLabel(column: TimeSelectionColumn, ampm: boolean, value: number) {
+export function getItemLabel(column: TimeSelectionColumn, ampm: boolean, value: number) {
     if (column === 'meridiem') {
         return value === 0 ? 'AM' : 'PM';
     }
@@ -57,7 +57,7 @@ function getItemLabel(column: TimeSelectionColumn, ampm: boolean, value: number)
     return String(shown).padStart(column === 'milliseconds' ? 3 : 2, '0');
 }
 
-function getUnitValue(date: DateTime, column: TimeSelectionColumn, ampm: boolean) {
+export function getUnitValue(date: DateTime, column: TimeSelectionColumn, ampm: boolean) {
     switch (column) {
         case 'hours':
             return ampm ? date.hour() % 12 : date.hour();
@@ -169,6 +169,24 @@ export function getSelectedItemId(
     }
     const unitValue = getUnitValue(value, column, ampm);
     return items.find((item) => item.value === unitValue)?.id;
+}
+
+/** The available option nearest to the unit of the date, any option when none is available */
+export function getNearestItemId(
+    date: DateTime,
+    column: TimeSelectionColumn,
+    ampm: boolean,
+    items: TimeSelectionItem[],
+) {
+    const unitValue = getUnitValue(date, column, ampm);
+    const available = items.filter((item) => !item.disabled);
+    let nearest: TimeSelectionItem | undefined;
+    for (const item of available.length > 0 ? available : items) {
+        if (!nearest || Math.abs(item.value - unitValue) < Math.abs(nearest.value - unitValue)) {
+            nearest = item;
+        }
+    }
+    return nearest?.id;
 }
 
 export function applyUnitValue(

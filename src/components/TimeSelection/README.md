@@ -4,7 +4,7 @@
 
 <!--/GITHUB_BLOCK-->
 
-`TimeSelection` lets a user pick a time from columns of options: hours, minutes, seconds, milliseconds and, on the 12-hour clock, AM/PM. It has no input of its own, so it fits into a popup next to a calendar or a time field. It can be controlled if you set the `value` property. Or it can be uncontrolled if you don't set any value, but in this case you can manage the initial state with the optional property `defaultValue`. The component is uncontrolled by default.
+`TimeSelection` lets a user pick a time from columns of options that turn like drums: hours, minutes, seconds, milliseconds and, on the 12-hour clock, AM/PM. The option in the middle of a column is its unit of the value. It has no input of its own, so it fits into a popup next to a calendar or a time field. It can be controlled if you set the `value` property. Or it can be uncontrolled if you don't set any value, but in this case you can manage the initial state with the optional property `defaultValue`. The component is uncontrolled by default.
 
 > [!WARNING]
 > `TimeSelection` is unstable: its API may change in a minor release. It is exported from the `unstable` entry point, not from the package root.
@@ -17,7 +17,7 @@ import {TimeSelection} from '@gravity-ui/date-components/unstable';
 
 Picking an option changes only its unit: the date and the other units stay as they are. The value is a `DateTime`, so it always carries a date.
 
-While there is no value, nothing is selected, and the first pick is applied to `placeholderValue`. It defaults to today at midnight, so picking `14` in the hours column gives today, 14:00:00. If the first pick lands out of `minValue` and `maxValue` with the units of the placeholder, they are taken from the bound instead, the date included.
+While there is no value, the columns stop at the units of `placeholderValue` and highlight nothing, and the first pick is applied to the placeholder. It defaults to today at midnight, so picking `14` in the hours column gives today, 14:00:00. If the first pick lands out of `minValue` and `maxValue` with the units of the placeholder, they are taken from the bound instead, the date included.
 
 ```tsx
 import {dateTime} from '@gravity-ui/date-utils';
@@ -33,19 +33,23 @@ const [value, setValue] = React.useState<DateTime | null>(null);
 <TimeSelection value={value} onUpdate={setValue} />;
 ```
 
-`onUpdate` is called on every pick, the option that is already selected included, with the view of the column the option is in: `meridiem` for the AM/PM column. The columns always go in the same order — hours, minutes, seconds, milliseconds, AM/PM — so a pick in the last of them tells that the user is done, for example to close a popup.
+`onUpdate` is called on every pick with the view of the column the option is in (`meridiem` for the AM/PM column) and with what has picked it: `click`, `keyboard` or `scroll`. A click is reported on the option that is already selected too. A scroll and the keys pick on every step, so a click tells best that the user is done. The columns always go in the same order — hours, minutes, seconds, milliseconds, AM/PM — so a click in the last of them can close a popup.
 
 ```tsx
 <TimeSelection
   value={value}
-  onUpdate={(nextValue, view) => {
+  onUpdate={(nextValue, view, source) => {
     setValue(nextValue);
-    if (view === 'minutes') {
+    if (view === 'minutes' && source === 'click') {
       setOpen(false);
     }
   }}
 />
 ```
+
+### Scroll
+
+A column picks the option it stops at in the middle. A short scroll brings the option of the value back, a longer one goes to the next option; a column does not stop at an unavailable option. Only a scroll by the user picks — with a mouse wheel, a touchpad or a finger. A click on an option scrolls it to the middle and picks it as well.
 
 ### Min and max value
 
@@ -70,7 +74,7 @@ import {dateTime} from '@gravity-ui/date-utils';
 
 ### Hiding unavailable options
 
-By default the unavailable options stay in the columns and are shown as disabled. With `skipUnavailable` they are left out. Together with `isTimeUnavailable` it gives a column any set of options. A value whose unit is not in the set is still valid: the column just has nothing selected.
+By default the unavailable options stay in the columns and are shown as disabled. With `skipUnavailable` they are left out. Together with `isTimeUnavailable` it gives a column any set of options. A value whose unit is not in the set is still valid: its column stops at the nearest option and highlights nothing.
 
 ```tsx
 const MINUTES = [0, 10, 25, 40];
@@ -109,7 +113,7 @@ With `ampm` the hours column shows `12, 01 … 11`, and the AM/PM column is adde
 
 ### Steps
 
-`timeSteps` sets the step between the options of a column; the default is `1` for every unit. If the value does not fit the step, nothing is selected in that column.
+`timeSteps` sets the step between the options of a column; the default is `1` for every unit. If the value does not fit the step, its column stops at the nearest option and highlights nothing.
 
 ```tsx
 <TimeSelection views={['hours', 'minutes', 'seconds']} timeSteps={{minutes: 5, seconds: 15}} />
@@ -117,7 +121,7 @@ With `ampm` the hours column shows `12, 01 … 11`, and the AM/PM column is adde
 
 ## Size
 
-To control the size of the rows use the `size` property. The columns are built on the uikit `List`, and `size` is passed to it as is: see [the sizes of the List](https://preview.gravity-ui.com/uikit/?path=/docs/components-data-display-list--docs#sizes). Default size is `m`.
+To control the size of the rows use the `size` property: a row is as high as a text field of the same size. Default size is `m`.
 
 ```tsx
 <TimeSelection size="s" />
@@ -126,15 +130,15 @@ To control the size of the rows use the `size` property. The columns are built o
 <TimeSelection size="xl" />
 ```
 
-A column shows seven rows by default and scrolls the rest. Set the height from the outside with `style` or `className`.
+A column shows seven rows by default; the rows fade out and turn away towards its edges. Set the height from the outside with `style` or `className`.
 
-The selected option is scrolled to the middle of its column when the component mounts and when the selection changes. A pick in any column also brings the other columns back to their selected options if they were scrolled away. The first and the last options reach the middle too: there is empty room above and below the list for that.
+The option of the value stays in the middle of its column, on a band across the columns. When the value changes, the columns turn to it. The first and the last options reach the middle too: there is empty room above and below them for that.
 
 ## Focus
 
-The component does not take focus on its own. Pass `defaultFocusView` to move focus into a column when the component mounts, or `focusedView` to move it whenever the property changes. `focusedView` is a request, not a lock: the user can still move focus to another column, and `onFocusViewUpdate` is called when that happens — by the keyboard, by a click, or after a pick. A column is entered at its selected option. When nothing is selected, it is entered at its first available option, or at the last one with `Shift+Tab`.
+The component does not take focus on its own. Pass `defaultFocusView` to move focus into a column when the component mounts, or `focusedView` to move it whenever the property changes. `focusedView` is a request, not a lock: the user can still move focus to another column, and `onFocusViewUpdate` is called when that happens — by the keyboard, by a click, or after a pick.
 
-After an option is picked, focus goes to the next column; in the last column it stays.
+After a click on an option, focus goes to the next column; in the last column it stays. A scroll and the keys leave focus where it is.
 
 ```tsx
 <TimeSelection defaultFocusView="hours" />
@@ -152,7 +156,7 @@ The state of the `TimeSelection` where you don't want the user to be able to int
 
 ### Readonly
 
-`readOnly` is a boolean attribute that, when set to true, makes the value immutable to the user. The options stay visible and can be navigated, but picking one does nothing.
+`readOnly` is a boolean attribute that, when set to true, makes the value immutable to the user. The columns show the value and take focus, but they do not scroll, and neither a click nor the keys change the value.
 
 ```tsx
 <TimeSelection readOnly={true} />
@@ -164,41 +168,44 @@ The state of the `TimeSelection` where you don't want the user to be able to int
 
 ## Keyboard
 
-Inside a column the keys are those of the uikit `List`: see [the keyboard of the List](https://preview.gravity-ui.com/uikit/?path=/docs/components-data-display-list--docs#keyboard). They only move through the options and do not change the value. `TimeSelection` adds:
+The keys change the value at once, and the column turns after it. While a column has nothing selected, the first `ArrowUp` or `ArrowDown` picks the option it stops at.
 
 | Key                      | Action                                                            |
 | :----------------------- | :---------------------------------------------------------------- |
+| `ArrowUp` `ArrowDown`    | Picks the next or the previous available option                   |
+| `PageUp` `PageDown`      | Picks the available option five rows further or back              |
+| `Home` `End`             | Picks the first or the last available option                      |
 | `ArrowLeft` `ArrowRight` | Moves focus to the neighboring column; does not wrap at the edges |
-| `Enter` `Space`          | Picks the option and moves focus to the next column               |
+| `Enter`                  | Moves focus to the next column                                    |
 
 ## Properties
 
-| Name                                           | Description                                                                                                          |                                 Type                                 |        Default         |
-| :--------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------: | :--------------------: |
-| [ampm](#12-hour-clock)                         | Whether to use the 12-hour clock with the AM/PM column                                                               |                              `boolean`                               |        `false`         |
-| aria-describedby                               | The control's `aria-describedby` attribute                                                                           |                               `string`                               |                        |
-| aria-details                                   | The control's `aria-details` attribute                                                                               |                               `string`                               |                        |
-| aria-label                                     | The control's `aria-label` attribute                                                                                 |                               `string`                               |                        |
-| aria-labelledby                                | The control's `aria-labelledby` attribute                                                                            |                               `string`                               |                        |
-| className                                      | The control's wrapper class name                                                                                     |                               `string`                               |                        |
-| [defaultFocusView](#focus)                     | The column that takes focus when the component mounts (uncontrolled)                                                 |                         `TimeSelectionView`                          |                        |
-| [defaultValue](#value)                         | Sets the initial value for uncontrolled component.                                                                   |                          `DateTime` `null`                           |                        |
-| [disabled](#disabled)                          | Indicates that the user cannot interact with the control                                                             |                              `boolean`                               |        `false`         |
-| [focusedView](#focus)                          | The column to move focus into on mount and whenever the property changes                                             |                         `TimeSelectionView`                          |                        |
-| id                                             | The control's `id` attribute                                                                                         |                               `string`                               |                        |
-| [isTimeUnavailable](#unavailable-time)         | Callback that is called for each option of a column. If it returns true, then the option is unavailable.             |      `((value: DateTime, view: TimeSelectionView) => boolean)`       |                        |
-| [maxValue](#min-and-max-value)                 | The maximum allowed date and time that a user may select.                                                            |                              `DateTime`                              |                        |
-| [minValue](#min-and-max-value)                 | The minimum allowed date and time that a user may select.                                                            |                              `DateTime`                              |                        |
-| onBlur                                         | Fires when the control lost focus. Provides focus event as a callback's argument                                     |            `((e: FocusEvent<Element, Element>) => void)`             |                        |
-| onFocus                                        | Fires when the control gets focus. Provides focus event as a callback's argument                                     |            `((e: FocusEvent<Element, Element>) => void)`             |                        |
-| [onFocusViewUpdate](#focus)                    | Fires when focus moves to another column.                                                                            |                `((view: TimeSelectionView) => void)`                 |                        |
-| [onUpdate](#value)                             | Fires when an option is picked, with the view of its column                                                          | `((value: DateTime, view: TimeSelectionView \| 'meridiem') => void)` |                        |
-| [placeholderValue](#value)                     | The date and the units that are not picked yet while the value is empty                                              |                              `DateTime`                              |   today at midnight    |
-| [readOnly](#readonly)                          | Whether the value is immutable.                                                                                      |                              `boolean`                               |        `false`         |
-| [size](#size)                                  | The size of the rows                                                                                                 |                       `"s"` `"m"` `"l"` `"xl"`                       |         `"m"`          |
-| [skipUnavailable](#hiding-unavailable-options) | Whether to leave the unavailable options out instead of showing them as disabled                                     |                              `boolean`                               |        `false`         |
-| style                                          | Sets inline style for the element.                                                                                   |                           `CSSProperties`                            |                        |
-| [timeSteps](#steps)                            | Steps between the options of a column                                                                                |             `Partial<Record<TimeSelectionView, number>>`             |                        |
-| [timeZone](#time-zone)                         | Sets the time zone. [Learn more about time zones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones#List) |                               `string`                               |                        |
-| [value](#value)                                | The value of the control                                                                                             |                          `DateTime` `null`                           |                        |
-| [views](#views)                                | Units to show columns for                                                                                            |                        `TimeSelectionView[]`                         | `['hours', 'minutes']` |
+| Name                                           | Description                                                                                                          |                                                  Type                                                   |        Default         |
+| :--------------------------------------------- | :------------------------------------------------------------------------------------------------------------------- | :-----------------------------------------------------------------------------------------------------: | :--------------------: |
+| [ampm](#12-hour-clock)                         | Whether to use the 12-hour clock with the AM/PM column                                                               |                                                `boolean`                                                |        `false`         |
+| aria-describedby                               | The control's `aria-describedby` attribute                                                                           |                                                `string`                                                 |                        |
+| aria-details                                   | The control's `aria-details` attribute                                                                               |                                                `string`                                                 |                        |
+| aria-label                                     | The control's `aria-label` attribute                                                                                 |                                                `string`                                                 |                        |
+| aria-labelledby                                | The control's `aria-labelledby` attribute                                                                            |                                                `string`                                                 |                        |
+| className                                      | The control's wrapper class name                                                                                     |                                                `string`                                                 |                        |
+| [defaultFocusView](#focus)                     | The column that takes focus when the component mounts (uncontrolled)                                                 |                                           `TimeSelectionView`                                           |                        |
+| [defaultValue](#value)                         | Sets the initial value for uncontrolled component.                                                                   |                                            `DateTime` `null`                                            |                        |
+| [disabled](#disabled)                          | Indicates that the user cannot interact with the control                                                             |                                                `boolean`                                                |        `false`         |
+| [focusedView](#focus)                          | The column to move focus into on mount and whenever the property changes                                             |                                           `TimeSelectionView`                                           |                        |
+| id                                             | The control's `id` attribute                                                                                         |                                                `string`                                                 |                        |
+| [isTimeUnavailable](#unavailable-time)         | Callback that is called for each option of a column. If it returns true, then the option is unavailable.             |                        `((value: DateTime, view: TimeSelectionView) => boolean)`                        |                        |
+| [maxValue](#min-and-max-value)                 | The maximum allowed date and time that a user may select.                                                            |                                               `DateTime`                                                |                        |
+| [minValue](#min-and-max-value)                 | The minimum allowed date and time that a user may select.                                                            |                                               `DateTime`                                                |                        |
+| onBlur                                         | Fires when the control lost focus. Provides focus event as a callback's argument                                     |                              `((e: FocusEvent<Element, Element>) => void)`                              |                        |
+| onFocus                                        | Fires when the control gets focus. Provides focus event as a callback's argument                                     |                              `((e: FocusEvent<Element, Element>) => void)`                              |                        |
+| [onFocusViewUpdate](#focus)                    | Fires when focus moves to another column.                                                                            |                                  `((view: TimeSelectionView) => void)`                                  |                        |
+| [onUpdate](#value)                             | Fires when an option is picked, with the view of its column and what has picked it                                   | `((value: DateTime, view: TimeSelectionView \| 'meridiem', source: TimeSelectionUpdateSource) => void)` |                        |
+| [placeholderValue](#value)                     | The date and the units that are not picked yet while the value is empty                                              |                                               `DateTime`                                                |   today at midnight    |
+| [readOnly](#readonly)                          | Whether the value is immutable.                                                                                      |                                                `boolean`                                                |        `false`         |
+| [size](#size)                                  | The size of the rows                                                                                                 |                                        `"s"` `"m"` `"l"` `"xl"`                                         |         `"m"`          |
+| [skipUnavailable](#hiding-unavailable-options) | Whether to leave the unavailable options out instead of showing them as disabled                                     |                                                `boolean`                                                |        `false`         |
+| style                                          | Sets inline style for the element.                                                                                   |                                             `CSSProperties`                                             |                        |
+| [timeSteps](#steps)                            | Steps between the options of a column                                                                                |                              `Partial<Record<TimeSelectionView, number>>`                               |                        |
+| [timeZone](#time-zone)                         | Sets the time zone. [Learn more about time zones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones#List) |                                                `string`                                                 |                        |
+| [value](#value)                                | The value of the control                                                                                             |                                            `DateTime` `null`                                            |                        |
+| [views](#views)                                | Units to show columns for                                                                                            |                                          `TimeSelectionView[]`                                          | `['hours', 'minutes']` |

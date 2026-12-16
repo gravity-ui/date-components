@@ -3,21 +3,20 @@
 import React from 'react';
 
 import {
-    List,
     useControlledState,
     useDirection,
     useFocusWithin,
     useForkRef,
     useLayoutEffect,
 } from '@gravity-ui/uikit';
-import type {ListApi, ListFocusOptions, ListItemActionEvent, ListSize} from '@gravity-ui/uikit';
+import type {TextInputSize} from '@gravity-ui/uikit';
 
 import {block} from '../../utils/cn';
 import {filterDOMProps} from '../utils/filterDOMProps';
 
 import {useTimeSelectionState} from './hooks/useTimeSelectionState';
 import {i18n} from './i18n';
-import type {TimeSelectionProps, TimeSelectionView} from './types';
+import type {TimeSelectionProps, TimeSelectionUpdateSource, TimeSelectionView} from './types';
 import type {TimeSelectionColumn, TimeSelectionItem} from './utils';
 
 import './TimeSelection.scss';
@@ -32,115 +31,165 @@ const COLUMN_LABEL_KEYS = {
     seconds: 'Seconds',
 } as const;
 
-interface ScrollState {
-    /**
-     * The option the column was last scrolled to and where it was. A render does not scroll to
-     * it again, which would undo a manual scroll; a new value or a row that has moved does
-     */
-    scrolledTo?: string;
-    /** A column that is not laid out (a hidden parent) has nothing to animate from */
-    shown: boolean;
+const PAGE_ROWS = 5;
+
+/** Where there is no `scrollend`, a scroll is over when the column has been still for this long */
+const SCROLL_END_DELAY = 150;
+
+/** The keys that would scroll the column natively */
+const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp', ' ']);
+
+/** Safari before 26.2 has no `scrollend` */
+function hasScrollEnd() {
+    return 'onscrollend' in window;
 }
 
-interface CenterOptions {
-    items: TimeSelectionItem[];
-    selectedId: string | undefined;
-    size: ListSize;
-    valueKey: string;
+function focusColumn(columns: Map<TimeSelectionColumn, HTMLElement>, column: TimeSelectionColumn) {
+    const element = columns.get(column);
+    // A disabled column has no tab stop, but Firefox focuses any scroll container
+    if (element && element.tabIndex >= 0) {
+        element.focus({preventScroll: true});
+    }
 }
 
-function centerSelectedOption(
-    container: HTMLElement | null,
-    list: ListApi | null,
-    state: ScrollState,
-    {items, selectedId, size, valueKey}: CenterOptions,
-): ScrollState {
-    if (!container || !list) {
-        return state;
+function getMiddleIndex(scroller: HTMLElement) {
+    const first = scroller.firstElementChild;
+    if (!(first instanceof HTMLElement) || first.offsetHeight === 0) {
+        return -1;
     }
-    if (container.clientHeight === 0) {
-        return {shown: false};
+    const middle = scroller.scrollTop + scroller.clientHeight / 2;
+    return Math.round((middle - first.offsetTop - first.offsetHeight / 2) / first.offsetHeight);
+}
+
+function scrollToRow(scroller: HTMLElement, index: number, animate: boolean) {
+    const row = scroller.children[index];
+    if (!(row instanceof HTMLElement)) {
+        return;
     }
-    if (selectedId === undefined) {
-        // Nothing is selected yet: the list starts from its first row, past the room above it
-        if (!state.shown && items.length > 0) {
-            list.scrollToItem(items[0].id, {align: 'start'});
+    const top = row.offsetTop + row.offsetHeight / 2 - scroller.clientHeight / 2;
+    if (Math.abs(scroller.scrollTop - top) < 1) {
+        return;
+    }
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    scroller.scrollTo({behavior: animate && !reduceMotion ? 'smooth' : 'instant', top});
+}
+
+function findAvailable(items: TimeSelectionItem[], from: number, step: -1 | 1) {
+    for (let index = from; index >= 0 && index < items.length; index += step) {
+        if (!items[index].disabled) {
+            return index;
         }
-        return {shown: true};
     }
-    // Options left out above the row and another size move it
-    const index = items.findIndex((item) => item.id === selectedId);
-    const target = `${valueKey}|${selectedId}|${index}|${size}`;
-    if (target !== state.scrolledTo) {
-        list.scrollToItem(selectedId, {
-            align: 'center',
-            behavior: state.shown ? 'smooth' : 'instant',
-        });
+    return undefined;
+}
+
+function getKeyTarget(key: string, items: TimeSelectionItem[], index: number, selected: boolean) {
+    const last = items.length - 1;
+    switch (key) {
+        case 'ArrowUp':
+        case 'ArrowDown':
+            // Without a selection the first key picks the option the column rests on
+            if (!selected && items[index] && !items[index].disabled) {
+                return index;
+            }
+            return key === 'ArrowUp'
+                ? findAvailable(items, index + 1, 1)
+                : findAvailable(items, index - 1, -1);
+        case 'PageUp': {
+            const target = Math.min(index + PAGE_ROWS, last);
+            return findAvailable(items, target, 1) ?? findAvailable(items, target, -1);
+        }
+        case 'PageDown': {
+            const target = Math.max(index - PAGE_ROWS, 0);
+            return findAvailable(items, target, -1) ?? findAvailable(items, target, 1);
+        }
+        case 'Home':
+            return findAvailable(items, 0, 1);
+        case 'End':
+            return findAvailable(items, last, -1);
+        default:
+            return undefined;
     }
-    return {scrolledTo: target, shown: true};
-}
-
-function focusColumn(
-    lists: Map<TimeSelectionColumn, ListApi>,
-    column: TimeSelectionColumn,
-    options?: ListFocusOptions,
-) {
-    lists.get(column)?.focus(options);
-}
-
-function getItemContent(item: TimeSelectionItem) {
-    return <span className={b('item-text')}>{item.label}</span>;
-}
-
-function getItemTextValue(item: TimeSelectionItem) {
-    return item.label;
 }
 
 interface TimeSelectionColumnViewProps {
-    apiRef: React.Ref<ListApi>;
+    centeredId: string | undefined;
     column: TimeSelectionColumn;
+    disabled: boolean;
     items: TimeSelectionItem[];
     label: string;
     onFocusColumn: (column: TimeSelectionColumn) => void;
     onMove: (column: TimeSelectionColumn, offset: -1 | 1) => void;
+    /** Returns false when the option cannot be picked */
     onSelect: (
         column: TimeSelectionColumn,
         item: TimeSelectionItem,
-        event: ListItemActionEvent,
-    ) => void;
+        source: TimeSelectionUpdateSource,
+    ) => boolean;
     readOnly: boolean;
+    scrollerRef: React.Ref<HTMLDivElement>;
     selectedId: string | undefined;
-    size: ListSize;
+    size: TextInputSize;
     /** Changes with the value and with every pick: both bring the column back to its option */
     valueKey: string;
+    valueNow: number | undefined;
+    valueText: string | undefined;
 }
 
 function TimeSelectionColumnView({
-    apiRef,
+    centeredId,
     column,
+    disabled,
     items,
     label,
     onFocusColumn,
     onMove,
     onSelect,
     readOnly,
+    scrollerRef,
     selectedId,
     size,
     valueKey,
+    valueNow,
+    valueText,
 }: TimeSelectionColumnViewProps) {
     const direction = useDirection();
-    const containerRef = React.useRef<HTMLDivElement>(null);
-    const listRef = React.useRef<ListApi>(null);
-    const handleListRef = useForkRef(listRef, apiRef);
-    const scrollStateRef = React.useRef<ScrollState>({shown: false});
-    // Only a column with focus has an active row (hover alone does not set one), so the column
-    // is always entered at the selected option
-    const [activeId, setActiveId] = React.useState<string | null>(null);
-    // A column that was hidden is centered once it is laid out again. A resize of a visible
-    // column is not a reason to scroll: that would undo a manual scroll
+    const ref = React.useRef<HTMLDivElement>(null);
+    const handleRef = useForkRef(ref, scrollerRef);
+    // A column that was hidden has nothing to animate from
+    const shownRef = React.useRef(false);
+    const scrollTimerRef = React.useRef<number>();
+    // Only a scroll by the user picks: the column also scrolls after the value itself, and the
+    // end of such a scroll can come when the value has already changed again
+    const userScrollRef = React.useRef(false);
+    // The row in the middle is highlighted while the column scrolls, before it is picked
+    const [middleIndex, setMiddleIndex] = React.useState<number>();
+    // A column that was hidden is centered once it is laid out again
     const [laidOut, setLaidOut] = React.useState(true);
 
-    const handleKeyDown = (event: React.KeyboardEvent<HTMLElement>) => {
+    const available = items.filter((item) => !item.disabled);
+    const centeredIndex = items.findIndex((item) => item.id === centeredId);
+    const highlightedIndex = selectedId === undefined ? -1 : (middleIndex ?? centeredIndex);
+
+    const settle = () => {
+        const scroller = ref.current;
+        const userScroll = userScrollRef.current;
+        userScrollRef.current = false;
+        if (!scroller) {
+            return;
+        }
+        const item = items[getMiddleIndex(scroller)];
+        if (item && item.id !== centeredId && (!userScroll || !onSelect(column, item, 'scroll'))) {
+            scrollToRow(scroller, centeredIndex, true);
+        }
+    };
+
+    const handleClick = (item: TimeSelectionItem) => {
+        userScrollRef.current = false;
+        onSelect(column, item, 'click');
+    };
+
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
         if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
             return;
         }
@@ -148,63 +197,114 @@ function TimeSelectionColumnView({
             event.preventDefault();
             const forward = (event.key === 'ArrowRight') === (direction !== 'rtl');
             onMove(column, forward ? 1 : -1);
+            return;
+        }
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            // A held Enter must not run focus through the columns
+            if (!event.repeat) {
+                onMove(column, 1);
+            }
+            return;
+        }
+        if (!SCROLL_KEYS.has(event.key)) {
+            return;
+        }
+        // The keys change the value, and the column follows it
+        event.preventDefault();
+        userScrollRef.current = false;
+        const index = getKeyTarget(event.key, items, centeredIndex, selectedId !== undefined);
+        if (index !== undefined && (index !== centeredIndex || selectedId === undefined)) {
+            onSelect(column, items[index], 'keyboard');
+        }
+    };
+
+    const handleScroll = () => {
+        const scroller = ref.current;
+        if (!scroller) {
+            return;
+        }
+        setMiddleIndex(getMiddleIndex(scroller));
+        if (!hasScrollEnd()) {
+            window.clearTimeout(scrollTimerRef.current);
+            scrollTimerRef.current = window.setTimeout(settle, SCROLL_END_DELAY);
         }
     };
 
     useLayoutEffect(() => {
-        scrollStateRef.current = centerSelectedOption(
-            containerRef.current,
-            listRef.current,
-            scrollStateRef.current,
-            {items, selectedId, size, valueKey},
-        );
-    }, [items, laidOut, selectedId, size, valueKey]);
+        const scroller = ref.current;
+        if (!scroller) {
+            return;
+        }
+        if (scroller.clientHeight === 0) {
+            shownRef.current = false;
+            return;
+        }
+        userScrollRef.current = false;
+        scrollToRow(scroller, centeredIndex, shownRef.current);
+        shownRef.current = true;
+    }, [centeredIndex, laidOut, size, valueKey]);
 
+    // React 18 has no `onScrollEnd`
     React.useEffect(() => {
-        const container = containerRef.current;
-        if (!container || typeof ResizeObserver === 'undefined') {
+        const scroller = ref.current;
+        if (!scroller || !hasScrollEnd()) {
             return undefined;
         }
-        const observer = new ResizeObserver(() => setLaidOut(container.clientHeight > 0));
-        observer.observe(container);
+        scroller.addEventListener('scrollend', settle);
+        return () => scroller.removeEventListener('scrollend', settle);
+    });
+
+    React.useEffect(() => {
+        const scroller = ref.current;
+        if (!scroller || typeof ResizeObserver === 'undefined') {
+            return undefined;
+        }
+        const observer = new ResizeObserver(() => setLaidOut(scroller.clientHeight > 0));
+        observer.observe(scroller);
         return () => observer.disconnect();
     }, []);
 
     return (
-        <List
-            ref={containerRef}
-            apiRef={handleListRef}
-            role="listbox"
-            aria-label={label}
-            className={b('column')}
-            size={size}
-            items={items}
-            getItemContent={getItemContent}
-            getItemTextValue={getItemTextValue}
-            selectionMode="single"
-            selectedIds={selectedId === undefined ? [] : [selectedId]}
-            activeItemId={items.some((item) => item.id === activeId) ? activeId : null}
-            onActiveItemUpdate={(id) => {
-                if (containerRef.current?.contains(document.activeElement)) {
-                    setActiveId(id);
-                }
-            }}
-            onItemAction={(_id, item, event) => onSelect(column, item, event)}
-            containerProps={{
-                'aria-readonly': readOnly || undefined,
-                onBlur: (event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) {
-                        setActiveId(null);
-                    }
-                },
-                onFocus: (event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) {
-                        onFocusColumn(column);
-                    }
-                },
-                onKeyDown: handleKeyDown,
-            }}
-        />
+        <div className={b('column')}>
+            {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- a disabled column has no tab stop, like a disabled field */}
+            <div
+                ref={handleRef}
+                role="spinbutton"
+                aria-label={label}
+                aria-valuemin={available[0]?.value}
+                aria-valuemax={available[available.length - 1]?.value}
+                aria-valuenow={valueNow}
+                aria-valuetext={valueText}
+                aria-readonly={readOnly || undefined}
+                aria-disabled={disabled || undefined}
+                tabIndex={disabled ? undefined : 0}
+                className={b('wheel')}
+                onFocus={() => onFocusColumn(column)}
+                onKeyDown={handleKeyDown}
+                onScroll={handleScroll}
+                onTouchStart={() => {
+                    userScrollRef.current = true;
+                }}
+                onWheel={() => {
+                    userScrollRef.current = true;
+                }}
+            >
+                {items.map((item, index) => (
+                    <div
+                        key={item.id}
+                        aria-hidden
+                        className={b('row', {
+                            disabled: item.disabled,
+                            highlighted: index === highlightedIndex,
+                        })}
+                        onClick={() => handleClick(item)}
+                    >
+                        <span className={b('row-text')}>{item.label}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
     );
 }
 
@@ -212,18 +312,12 @@ export function TimeSelection(props: TimeSelectionProps) {
     const {size = 'm'} = props;
     const state = useTimeSelectionState(props);
     const {t} = i18n.useTranslation();
-    const listsRef = React.useRef(new Map<TimeSelectionColumn, ListApi>());
+    const columnsRef = React.useRef(new Map<TimeSelectionColumn, HTMLElement>());
 
     const [focusedView, setFocusedView] = useControlledState<
         TimeSelectionView | null,
         TimeSelectionView
     >(props.focusedView, props.defaultFocusView ?? null, props.onFocusViewUpdate);
-    // Focus moves after the picked value is rendered: the pick may change what is selected in
-    // the next column (the value is kept within the range, the first pick fills every unit)
-    const [focusRequest, setFocusRequest] = React.useState<{
-        column: TimeSelectionColumn;
-        focusVisible: boolean;
-    }>();
     const [pickCount, setPickCount] = React.useState(0);
     const {focusWithinProps} = useFocusWithin({
         onBlurWithin: props.onBlur,
@@ -244,73 +338,68 @@ export function TimeSelection(props: TimeSelectionProps) {
     const handleMove = (column: TimeSelectionColumn, offset: -1 | 1) => {
         const neighbor = getNeighbor(column, offset);
         if (neighbor) {
-            focusColumn(listsRef.current, neighbor);
+            focusColumn(columnsRef.current, neighbor);
         }
     };
 
     const handleSelect = (
         column: TimeSelectionColumn,
         item: TimeSelectionItem,
-        event: ListItemActionEvent,
+        source: TimeSelectionUpdateSource,
     ) => {
-        // A held Enter must neither run focus through the columns nor pick in the next one
-        if (('key' in event && event.repeat) || !state.selectItem(column, item)) {
-            return;
+        if (!state.selectItem(column, item, source)) {
+            return false;
         }
         setPickCount((count) => count + 1);
         const next = getNeighbor(column, 1);
-        if (next) {
-            // After a click the keys still go on from the next column, but it shows no keyboard
-            // cursor until a key is pressed there
-            setFocusRequest({column: next, focusVisible: 'key' in event});
+        if (source === 'click' && next) {
+            focusColumn(columnsRef.current, next);
         }
+        return true;
     };
 
     React.useEffect(() => {
         if (focusedView) {
-            focusColumn(listsRef.current, focusedView);
+            focusColumn(columnsRef.current, focusedView);
         }
     }, [focusedView]);
-
-    // The pick brings the column back to its option itself, so the focus does not scroll
-    useLayoutEffect(() => {
-        if (focusRequest) {
-            focusColumn(listsRef.current, focusRequest.column, {
-                focusVisible: focusRequest.focusVisible,
-                scroll: 'none',
-            });
-        }
-    }, [focusRequest]);
 
     return (
         <div
             {...filterDOMProps(props, {labelable: true})}
             role="group"
             aria-disabled={state.disabled || undefined}
-            className={b({disabled: state.disabled, size}, props.className)}
+            className={b(
+                {disabled: state.disabled, 'read-only': state.readOnly, size},
+                props.className,
+            )}
             style={props.style}
             {...focusWithinProps}
         >
-            {state.columns.map(({column, items, selectedId}) => (
+            {state.columns.map(({centeredId, column, items, selectedId, valueNow, valueText}) => (
                 <TimeSelectionColumnView
                     key={column}
-                    apiRef={(api) => {
-                        if (api) {
-                            listsRef.current.set(column, api);
-                        } else {
-                            listsRef.current.delete(column);
-                        }
-                    }}
+                    centeredId={centeredId}
                     column={column}
+                    disabled={state.disabled}
                     items={items}
                     label={t(COLUMN_LABEL_KEYS[column])}
                     onFocusColumn={handleFocusColumn}
                     onMove={handleMove}
                     onSelect={handleSelect}
                     readOnly={state.readOnly}
+                    scrollerRef={(element) => {
+                        if (element) {
+                            columnsRef.current.set(column, element);
+                        } else {
+                            columnsRef.current.delete(column);
+                        }
+                    }}
                     selectedId={selectedId}
                     size={size}
                     valueKey={`${state.valueKey}|${pickCount}`}
+                    valueNow={valueNow}
+                    valueText={valueText}
                 />
             ))}
         </div>

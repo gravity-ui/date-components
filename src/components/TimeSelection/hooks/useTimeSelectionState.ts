@@ -3,22 +3,30 @@ import {useControlledState} from '@gravity-ui/uikit';
 
 import {constrainValue, createPlaceholderValue} from '../../utils/dates';
 import {useDefaultTimeZone} from '../../utils/useDefaultTimeZone';
-import type {TimeSelectionProps, TimeSelectionView} from '../types';
+import type {TimeSelectionProps, TimeSelectionUpdateSource, TimeSelectionView} from '../types';
 import {
     applyFirstUnitValue,
     applyUnitValue,
     getColumnItems,
     getColumns,
+    getItemLabel,
+    getNearestItemId,
     getSelectedItemId,
+    getUnitValue,
 } from '../utils';
 import type {TimeSelectionColumn, TimeSelectionItem} from '../utils';
 
 const DEFAULT_VIEWS: TimeSelectionView[] = ['hours', 'minutes'];
 
 interface TimeSelectionColumnState {
+    /** The option the column rests on: the selected one, the nearest available one without it */
+    centeredId: string | undefined;
     column: TimeSelectionColumn;
     items: TimeSelectionItem[];
     selectedId: string | undefined;
+    /** The unit of the value, even when it does not fit the step */
+    valueNow: number | undefined;
+    valueText: string | undefined;
 }
 
 interface TimeSelectionState {
@@ -26,7 +34,11 @@ interface TimeSelectionState {
     disabled: boolean;
     readOnly: boolean;
     /** Returns false when the option cannot be picked */
-    selectItem: (column: TimeSelectionColumn, item: TimeSelectionItem) => boolean;
+    selectItem: (
+        column: TimeSelectionColumn,
+        item: TimeSelectionItem,
+        source: TimeSelectionUpdateSource,
+    ) => boolean;
     /** The moment of the value, to tell when it changes */
     valueKey: number | undefined;
 }
@@ -61,11 +73,11 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
         views = DEFAULT_VIEWS,
     } = props;
 
-    const [value, setValue] = useControlledState<DateTime | null, DateTime, [TimeSelectionColumn]>(
-        props.value,
-        props.defaultValue ?? null,
-        props.onUpdate,
-    );
+    const [value, setValue] = useControlledState<
+        DateTime | null,
+        DateTime,
+        [TimeSelectionColumn, TimeSelectionUpdateSource]
+    >(props.value, props.defaultValue ?? null, props.onUpdate);
 
     const inputTimeZone = useDefaultTimeZone(props.value || props.defaultValue || placeholderValue);
     const timeZone = props.timeZone || inputTimeZone;
@@ -90,17 +102,30 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
             skipUnavailable,
             step: column === 'meridiem' ? undefined : timeSteps?.[column],
         });
-        return {column, items, selectedId: getSelectedItemId(displayValue, column, ampm, items)};
+        const selectedId = getSelectedItemId(displayValue, column, ampm, items);
+        const valueNow = displayValue ? getUnitValue(displayValue, column, ampm) : undefined;
+        return {
+            centeredId: selectedId ?? getNearestItemId(base, column, ampm, items),
+            column,
+            items,
+            selectedId,
+            valueNow,
+            valueText: valueNow === undefined ? undefined : getItemLabel(column, ampm, valueNow),
+        };
     });
 
-    const selectItem = (column: TimeSelectionColumn, item: TimeSelectionItem) => {
+    const selectItem = (
+        column: TimeSelectionColumn,
+        item: TimeSelectionItem,
+        source: TimeSelectionUpdateSource,
+    ) => {
         if (disabled || readOnly || item.disabled) {
             return false;
         }
         const next = displayValue
             ? applyUnitValue(base, column, ampm, item.value, minValue, maxValue)
             : applyFirstUnitValue(placeholder, base, column, ampm, item.value, minValue, maxValue);
-        setValue(next.timeZone(inputTimeZone), column);
+        setValue(next.timeZone(inputTimeZone), column, source);
         return true;
     };
 

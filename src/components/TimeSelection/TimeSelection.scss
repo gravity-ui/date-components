@@ -1,89 +1,154 @@
+@use '@gravity-ui/uikit/styles/mixins';
 @use '../variables';
 
 $block: '.#{variables.$ns}time-selection';
 
 #{$block} {
-    // The height of a row belongs to the List; it is repeated here only to count the default
-    // height of a column
-    --_--row-height: var(--g-list-item-view-min-height, 28px);
+    --_--row-height: 28px;
     --_--column-width: 48px;
+
+    position: relative;
 
     display: inline-flex;
 
     box-sizing: border-box;
     height: calc(var(--_--row-height) * 7);
 
+    @include mixins.text-body-1();
+
+    // The rows turn away towards the edges, like on a wheel. They turn inside their rows: a
+    // column stops at the box of a row, and Firefox would take the turned one
+    @supports (animation-timeline: view()) {
+        &__row-text {
+            animation-name: time-selection-wheel;
+            animation-timing-function: linear;
+            animation-fill-mode: both;
+            animation-timeline: view();
+        }
+    }
+
+    @keyframes time-selection-wheel {
+        from {
+            transform: rotateX(-70deg) scale(0.9);
+        }
+        50% {
+            transform: none;
+        }
+        to {
+            transform: rotateX(70deg) scale(0.9);
+        }
+    }
+
+    &::before,
+    &__column:has(:focus-visible)::after {
+        position: absolute;
+        inset-block-start: calc(50% - var(--_--row-height) / 2);
+        inset-inline: 0;
+
+        height: var(--_--row-height);
+
+        content: '';
+        pointer-events: none;
+
+        border-radius: var(--g-border-radius-m);
+    }
+
+    // The band behind the middle rows
+    &::before {
+        background-color: var(--g-color-base-generic);
+    }
+
     &_size_s {
-        --_--row-height: var(--g-list-item-view-min-height, 24px);
+        --_--row-height: 24px;
     }
 
     &_size_l {
-        --_--row-height: var(--g-list-item-view-min-height, 36px);
+        --_--row-height: 36px;
     }
 
     &_size_xl {
-        --_--row-height: var(--g-list-item-view-min-height, 44px);
+        --_--row-height: 44px;
+
+        @include mixins.text-body-2();
     }
 
     &__column {
-        --g-list-item-view-padding-inline: var(--g-spacing-1);
+        position: relative;
 
+        display: flex;
+        flex: 0 0 auto;
+
+        width: var(--_--column-width);
+
+        // The focus ring goes around the middle row: the edges of the column fade out
+        &:has(:focus-visible)::after {
+            box-shadow: 0 0 0 2px var(--g-color-line-focus);
+        }
+    }
+
+    &__wheel {
         // Makes the column the offset parent of its rows
         position: relative;
 
-        // The scrollbar shows up under the pointer only. It takes its width from the column, so
-        // the rows keep a fixed width and go under it instead of shrinking
-        overflow: hidden;
+        overflow-y: auto;
         overscroll-behavior: contain;
-        flex: 0 0 auto;
+        flex: 1 1 auto;
 
-        box-sizing: content-box;
-        width: var(--_--column-width);
+        outline: none;
 
-        scrollbar-width: thin;
+        scroll-snap-type: y mandatory;
+        scrollbar-width: none;
 
-        // Room above the first row and below the last one, so that they reach the middle too
+        mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+
+        &::-webkit-scrollbar {
+            display: none;
+        }
+
+        // Room above the first row and below the last one, so that they reach the middle too.
+        // Firefox leaves the padding of a scroll container out of what it can scroll
         &::before,
         &::after {
-            flex: 0 0 auto;
+            display: block;
 
             height: calc(50% - var(--_--row-height) / 2);
 
             content: '';
         }
-
-        & > [role='option'] {
-            width: var(--_--column-width);
-        }
-
-        @media (pointer: fine) {
-            &:hover {
-                overflow-y: auto;
-            }
-        }
-
-        @media (pointer: none), (any-pointer: coarse) {
-            overflow-y: auto;
-        }
     }
 
-    // A line between the columns, with the same room on both sides of it. The room is inside the
-    // columns, so the scrollbar of a column sits right at the line
-    &__column:not(:first-child) {
-        padding-inline-start: var(--g-spacing-1);
-
-        border-inline-start: 1px solid var(--g-color-line-generic);
+    &_disabled &__wheel,
+    &_read-only &__wheel {
+        overflow-y: hidden;
     }
 
-    &__column:not(:last-child) {
-        padding-inline-end: var(--g-spacing-1);
-    }
+    &__row {
+        height: var(--_--row-height);
 
-    &__item-text {
-        flex: 1 1 auto;
+        line-height: var(--_--row-height);
+        user-select: none;
+        text-align: center;
+
+        color: var(--g-color-text-secondary);
 
         font-variant-numeric: tabular-nums;
+        scroll-snap-align: center;
 
-        text-align: center;
+        &_highlighted {
+            font-weight: var(--g-text-accent-font-weight);
+
+            color: var(--g-color-text-primary);
+        }
+
+        // The column does not stop at an unavailable option
+        &_disabled {
+            color: var(--g-color-text-hint);
+
+            scroll-snap-align: none;
+        }
+    }
+
+    &__row-text {
+        display: block;
     }
 }
