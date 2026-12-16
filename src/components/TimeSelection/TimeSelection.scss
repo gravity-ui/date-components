@@ -1,20 +1,19 @@
-@use '@gravity-ui/uikit/styles/mixins';
 @use '../variables';
 
 $block: '.#{variables.$ns}time-selection';
 
 #{$block} {
-    --_--row-height: 28px;
+    // The height of a row belongs to the ListItemView; it is repeated here only to count the
+    // height of a column and to place the band in its middle
+    --_--row-height: var(--g-list-item-view-min-height, 28px);
     --_--column-width: 48px;
-
-    position: relative;
+    --g-list-item-view-padding-inline: var(--g-spacing-1);
 
     display: inline-flex;
+    gap: var(--g-spacing-1);
 
     box-sizing: border-box;
     height: calc(var(--_--row-height) * 7);
-
-    @include mixins.text-body-1();
 
     // The rows turn away towards the edges, like on a wheel. They turn inside their rows: a
     // column stops at the box of a row, and Firefox would take the turned one
@@ -39,37 +38,16 @@ $block: '.#{variables.$ns}time-selection';
         }
     }
 
-    &::before,
-    &__column:has(:focus-visible)::after {
-        position: absolute;
-        inset-block-start: calc(50% - var(--_--row-height) / 2);
-        inset-inline: 0;
-
-        height: var(--_--row-height);
-
-        content: '';
-        pointer-events: none;
-
-        border-radius: var(--g-border-radius-m);
-    }
-
-    // The band behind the middle rows
-    &::before {
-        background-color: var(--g-color-base-generic);
-    }
-
     &_size_s {
-        --_--row-height: 24px;
+        --_--row-height: var(--g-list-item-view-min-height, 24px);
     }
 
     &_size_l {
-        --_--row-height: 36px;
+        --_--row-height: var(--g-list-item-view-min-height, 36px);
     }
 
     &_size_xl {
-        --_--row-height: 44px;
-
-        @include mixins.text-body-2();
+        --_--row-height: var(--g-list-item-view-min-height, 44px);
     }
 
     &__column {
@@ -79,11 +57,17 @@ $block: '.#{variables.$ns}time-selection';
         flex: 0 0 auto;
 
         width: var(--_--column-width);
+    }
 
-        // The focus ring goes around the middle row: the edges of the column fade out
-        &:has(:focus-visible)::after {
-            box-shadow: 0 0 0 2px var(--g-color-line-focus);
-        }
+    &__band {
+        position: absolute;
+        inset-block-start: calc(50% - var(--_--row-height) / 2);
+        inset-inline: 0;
+    }
+
+    // The focus ring goes around the middle row: the edges of the column fade out
+    &__column:has(:focus-visible) &__band {
+        box-shadow: 0 0 0 2px var(--g-color-line-focus);
     }
 
     &__wheel {
@@ -123,32 +107,19 @@ $block: '.#{variables.$ns}time-selection';
     }
 
     &__row {
-        height: var(--_--row-height);
-
-        line-height: var(--_--row-height);
-        user-select: none;
-        text-align: center;
-
-        color: var(--g-color-text-secondary);
-
-        font-variant-numeric: tabular-nums;
         scroll-snap-align: center;
-
-        &_highlighted {
-            font-weight: var(--g-text-accent-font-weight);
-
-            color: var(--g-color-text-primary);
-        }
 
         // The column does not stop at an unavailable option
         &_disabled {
-            color: var(--g-color-text-hint);
-
             scroll-snap-align: none;
         }
     }
 
     &__row-text {
-        display: block;
+        flex: 1 1 auto;
+
+        font-variant-numeric: tabular-nums;
+
+        text-align: center;
     }
 }

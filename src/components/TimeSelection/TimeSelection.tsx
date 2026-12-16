@@ -3,13 +3,14 @@
 import React from 'react';
 
 import {
+    ListItemView,
     useControlledState,
     useDirection,
     useFocusWithin,
     useForkRef,
     useLayoutEffect,
 } from '@gravity-ui/uikit';
-import type {TextInputSize} from '@gravity-ui/uikit';
+import type {ListItemViewProps} from '@gravity-ui/uikit';
 
 import {block} from '../../utils/cn';
 import {filterDOMProps} from '../utils/filterDOMProps';
@@ -129,7 +130,7 @@ interface TimeSelectionColumnViewProps {
     readOnly: boolean;
     scrollerRef: React.Ref<HTMLDivElement>;
     selectedId: string | undefined;
-    size: TextInputSize;
+    size: ListItemViewProps['size'];
     /** Changes with the value and with every pick: both bring the column back to its option */
     valueKey: string;
     valueNow: number | undefined;
@@ -162,14 +163,11 @@ function TimeSelectionColumnView({
     // Only a scroll by the user picks: the column also scrolls after the value itself, and the
     // end of such a scroll can come when the value has already changed again
     const userScrollRef = React.useRef(false);
-    // The row in the middle is highlighted while the column scrolls, before it is picked
-    const [middleIndex, setMiddleIndex] = React.useState<number>();
     // A column that was hidden is centered once it is laid out again
     const [laidOut, setLaidOut] = React.useState(true);
 
     const available = items.filter((item) => !item.disabled);
     const centeredIndex = items.findIndex((item) => item.id === centeredId);
-    const highlightedIndex = selectedId === undefined ? -1 : (middleIndex ?? centeredIndex);
 
     const settle = () => {
         const scroller = ref.current;
@@ -220,11 +218,6 @@ function TimeSelectionColumnView({
     };
 
     const handleScroll = () => {
-        const scroller = ref.current;
-        if (!scroller) {
-            return;
-        }
-        setMiddleIndex(getMiddleIndex(scroller));
         if (!hasScrollEnd()) {
             window.clearTimeout(scrollTimerRef.current);
             scrollTimerRef.current = window.setTimeout(settle, SCROLL_END_DELAY);
@@ -267,6 +260,18 @@ function TimeSelectionColumnView({
 
     return (
         <div className={b('column')}>
+            {/* The middle row of the column: the rows turn behind it */}
+            <ListItemView
+                aria-hidden
+                className={b('band')}
+                disabled={disabled}
+                hovered={false}
+                selected={selectedId !== undefined}
+                selectionStyle="highlight"
+                size={size}
+            >
+                {null}
+            </ListItemView>
             {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- a disabled column has no tab stop, like a disabled field */}
             <div
                 ref={handleRef}
@@ -290,18 +295,18 @@ function TimeSelectionColumnView({
                     userScrollRef.current = true;
                 }}
             >
-                {items.map((item, index) => (
-                    <div
+                {items.map((item) => (
+                    <ListItemView
                         key={item.id}
                         aria-hidden
-                        className={b('row', {
-                            disabled: item.disabled,
-                            highlighted: index === highlightedIndex,
-                        })}
+                        className={b('row', {disabled: item.disabled})}
+                        disabled={item.disabled}
+                        hovered={false}
+                        size={size}
                         onClick={() => handleClick(item)}
                     >
                         <span className={b('row-text')}>{item.label}</span>
-                    </div>
+                    </ListItemView>
                 ))}
             </div>
         </div>

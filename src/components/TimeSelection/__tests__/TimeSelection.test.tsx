@@ -75,6 +75,11 @@ function lastValue(onUpdate: Mock, format = FORMAT) {
     return (onUpdate.mock.lastCall?.[0] as DateTime).format(format);
 }
 
+/** The last reported value, to wait for: a scroll and the keys report when they stop */
+function lastReported(onUpdate: Mock) {
+    return () => (onUpdate.mock.lastCall?.[0] as DateTime | undefined)?.format(FORMAT);
+}
+
 function isCentered(scope: Scope, columnName: string, label: string) {
     const scrollerRect = column(scope, columnName).element().getBoundingClientRect();
     const rowRect = row(scope, columnName, label).getBoundingClientRect();
@@ -448,22 +453,51 @@ describe('TimeSelection', () => {
             await expect.poll(focused).toBe('Hours 10');
 
             const hours: string[] = [];
-            for (const key of ['ArrowUp', 'ArrowDown', 'ArrowDown', 'PageUp', 'PageDown', 'End']) {
+            const keys = ['ArrowUp', 'ArrowDown', 'ArrowDown', 'PageUp', 'PageDown', 'End', 'Home'];
+            for (const key of keys) {
                 await userEvent.keyboard(`{${key}}`);
-                hours.push(lastValue(onUpdate, 'HH'));
+                hours.push(valueTexts(screen)[0] ?? '');
             }
-            await userEvent.keyboard('{Home}');
-            hours.push(lastValue(onUpdate, 'HH'));
 
             expect(hours).toEqual(['11', '10', '09', '14', '09', '23', '00']);
+            await expect.poll(lastReported(onUpdate)).toBe('2024-01-15T00:30:45');
             expect(onUpdate).toHaveBeenLastCalledWith(expect.anything(), 'hours', 'keyboard');
             expect(focused()).toBe('Hours 00');
             await expect.poll(() => isCentered(screen, 'Hours', '00')).toBe(true);
         });
 
+        it('reports a held key and a series of scrolls once they stop', async () => {
+            const onUpdate = vi.fn();
+            const screen = await render(
+                <Controlled
+                    value={time('2024-01-15T10:05:00')}
+                    defaultFocusView="minutes"
+                    onUpdate={onUpdate}
+                />,
+            );
+            await expect.poll(focused).toBe('Minutes 05');
+
+            // The value is shown at once
+            await userEvent.keyboard('{ArrowUp>20}{/ArrowUp}');
+            expect(focused()).toBe('Minutes 25');
+            expect(onUpdate).not.toHaveBeenCalled();
+            await expect.poll(() => onUpdate.mock.calls.length).toBe(1);
+            expect(lastValue(onUpdate)).toBe('2024-01-15T10:25:00');
+
+            for (const label of ['26', '27', '28']) {
+                scrollToRow(screen, 'Minutes', label);
+                await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+            await expect.poll(() => onUpdate.mock.calls.length).toBe(2);
+            await settle();
+            expect(onUpdate).toHaveBeenCalledTimes(2);
+            expect(lastValue(onUpdate)).toBe('2024-01-15T10:28:00');
+            expect(onUpdate).toHaveBeenLastCalledWith(expect.anything(), 'minutes', 'scroll');
+        });
+
         it('picks the option the column stops at with the first arrow while nothing is selected', async () => {
             const onUpdate = vi.fn();
-            await render(
+            const screen = await render(
                 <Controlled
                     value={null}
                     placeholderValue={time('2024-03-10T08:15:20')}
@@ -474,10 +508,10 @@ describe('TimeSelection', () => {
             await expect.poll(focused).toBe('Hours null');
 
             await userEvent.keyboard('{ArrowDown}');
-            expect(lastValue(onUpdate)).toBe('2024-03-10T08:15:20');
+            expect(valueTexts(screen)).toEqual(['08', '15']);
 
             await userEvent.keyboard('{ArrowDown}');
-            expect(lastValue(onUpdate)).toBe('2024-03-10T07:15:20');
+            await expect.poll(lastReported(onUpdate)).toBe('2024-03-10T07:15:20');
         });
 
         it('moves focus to the next column with Enter, but not while it is held', async () => {
@@ -664,7 +698,8 @@ describe('TimeSelection', () => {
             await expect.element(column(screen, 'Minutes')).toHaveAttribute('aria-valuemin', '20');
             await expect.element(column(screen, 'Minutes')).toHaveAttribute('aria-valuemax', '59');
 
-            await userEvent.click(row(screen, 'Hours', '09'));
+            // An unavailable row takes no pointer events
+            await userEvent.click(row(screen, 'Hours', '09'), {force: true});
             expect(onUpdate).not.toHaveBeenCalled();
         });
 
@@ -680,7 +715,7 @@ describe('TimeSelection', () => {
 
             await expect.element(column(screen, 'Hours')).not.toHaveAttribute('aria-valuemin');
             await expect.element(column(screen, 'Minutes')).not.toHaveAttribute('aria-valuemin');
-            await userEvent.click(row(screen, 'Hours', '11'));
+            await userEvent.click(row(screen, 'Hours', '11'), {force: true});
             expect(onUpdate).not.toHaveBeenCalled();
         });
 
@@ -750,7 +785,7 @@ describe('TimeSelection', () => {
                     (view === 'hours' && date.hour() === 13) ||
                     (view === 'minutes' && date.minute() % 2 === 1),
             );
-            await render(
+            const screen = await render(
                 <Controlled
                     value={time('2024-01-15T12:30:45')}
                     isTimeUnavailable={isTimeUnavailable}
@@ -766,11 +801,9 @@ describe('TimeSelection', () => {
             );
             expect(hourCall?.[0].format(FORMAT)).toBe('2024-01-15T13:30:45');
 
-            await userEvent.keyboard('{ArrowUp}');
-            expect(lastValue(onUpdate)).toBe('2024-01-15T14:30:45');
-
-            await userEvent.keyboard('{ArrowRight}{ArrowUp}');
-            expect(lastValue(onUpdate)).toBe('2024-01-15T14:32:45');
+            await userEvent.keyboard('{ArrowUp}{ArrowRight}{ArrowUp}');
+            expect(valueTexts(screen)).toEqual(['14', '32']);
+            await expect.poll(lastReported(onUpdate)).toBe('2024-01-15T14:32:45');
         });
     });
 
@@ -876,7 +909,7 @@ describe('TimeSelection', () => {
             await expect.element(column(screen, 'Hours')).toHaveAttribute('aria-disabled', 'true');
             expect(document.activeElement).toBe(document.body);
 
-            await userEvent.click(row(screen, 'Hours', '12'));
+            await userEvent.click(row(screen, 'Hours', '12'), {force: true});
             expect(onUpdate).not.toHaveBeenCalled();
         });
     });

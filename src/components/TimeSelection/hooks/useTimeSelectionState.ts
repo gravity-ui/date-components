@@ -1,5 +1,7 @@
+import React from 'react';
+
 import type {DateTime} from '@gravity-ui/date-utils';
-import {useControlledState} from '@gravity-ui/uikit';
+import {useControlledState, useTimeout} from '@gravity-ui/uikit';
 
 import {constrainValue, createPlaceholderValue} from '../../utils/dates';
 import {useDefaultTimeZone} from '../../utils/useDefaultTimeZone';
@@ -17,6 +19,17 @@ import {
 import type {TimeSelectionColumn, TimeSelectionItem} from '../utils';
 
 const DEFAULT_VIEWS: TimeSelectionView[] = ['hours', 'minutes'];
+
+/** A scroll and the keys pick on every step: `onUpdate` gets the last pick once they stop for this long */
+const UPDATE_DELAY = 300;
+
+interface PendingUpdate {
+    column: TimeSelectionColumn;
+    /** The moment of the value the pick was made on: another value from the outside drops the pick */
+    from: number | undefined;
+    source: TimeSelectionUpdateSource;
+    value: DateTime;
+}
 
 interface TimeSelectionColumnState {
     /** The option the column rests on: the selected one, the nearest available one without it */
@@ -78,11 +91,21 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
         DateTime,
         [TimeSelectionColumn, TimeSelectionUpdateSource]
     >(props.value, props.defaultValue ?? null, props.onUpdate);
+    // The pick of a scroll or a key is shown at once and reported later
+    const [pending, setPending] = React.useState<PendingUpdate | null>(null);
+    // Keeps its identity while the pick waits, so that a render does not restart the wait
+    const reportPending = React.useCallback(() => {
+        setPending(null);
+        if (pending && pending.from === value?.valueOf()) {
+            setValue(pending.value, pending.column, pending.source);
+        }
+    }, [pending, setValue, value]);
 
     const inputTimeZone = useDefaultTimeZone(props.value || props.defaultValue || placeholderValue);
     const timeZone = props.timeZone || inputTimeZone;
 
-    const displayValue = value ? value.timeZone(timeZone) : null;
+    const current = pending && pending.from === value?.valueOf() ? pending.value : value;
+    const displayValue = current ? current.timeZone(timeZone) : null;
     const maxValue = props.maxValue?.timeZone(timeZone);
     const minValue = props.minValue?.timeZone(timeZone);
     const placeholder = createPlaceholderValue({placeholderValue, timeZone}).timeZone(timeZone);
@@ -122,12 +145,29 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
         if (disabled || readOnly || item.disabled) {
             return false;
         }
-        const next = displayValue
-            ? applyUnitValue(base, column, ampm, item.value, minValue, maxValue)
-            : applyFirstUnitValue(placeholder, base, column, ampm, item.value, minValue, maxValue);
-        setValue(next.timeZone(inputTimeZone), column, source);
+        const next = (
+            displayValue
+                ? applyUnitValue(base, column, ampm, item.value, minValue, maxValue)
+                : applyFirstUnitValue(
+                      placeholder,
+                      base,
+                      column,
+                      ampm,
+                      item.value,
+                      minValue,
+                      maxValue,
+                  )
+        ).timeZone(inputTimeZone);
+        if (source === 'click') {
+            setPending(null);
+            setValue(next, column, source);
+        } else {
+            setPending({column, from: value?.valueOf(), source, value: next});
+        }
         return true;
     };
+
+    useTimeout(reportPending, pending ? UPDATE_DELAY : null);
 
     return {columns, disabled, readOnly, selectItem, valueKey: displayValue?.valueOf()};
 }

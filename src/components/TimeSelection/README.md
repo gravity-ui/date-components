@@ -33,7 +33,7 @@ const [value, setValue] = React.useState<DateTime | null>(null);
 <TimeSelection value={value} onUpdate={setValue} />;
 ```
 
-`onUpdate` is called on every pick with the view of the column the option is in (`meridiem` for the AM/PM column) and with what has picked it: `click`, `keyboard` or `scroll`. A click is reported on the option that is already selected too. A scroll and the keys pick on every step, so a click tells best that the user is done. The columns always go in the same order — hours, minutes, seconds, milliseconds, AM/PM — so a click in the last of them can close a popup.
+`onUpdate` is called on a pick with the view of the column the option is in (`meridiem` for the AM/PM column) and with what has picked it: `click`, `keyboard` or `scroll`. A click is reported at once, on the option that is already selected too. A scroll and the keys pick on every step: the columns show each step at once, and `onUpdate` gets the last one when they stop for 300 ms. So a click tells best that the user is done. The columns always go in the same order — hours, minutes, seconds, milliseconds, AM/PM — so a click in the last of them can close a popup.
 
 ```tsx
 <TimeSelection
@@ -121,7 +121,7 @@ With `ampm` the hours column shows `12, 01 … 11`, and the AM/PM column is adde
 
 ## Size
 
-To control the size of the rows use the `size` property: a row is as high as a text field of the same size. Default size is `m`.
+To control the size of the rows use the `size` property: every row is a uikit `ListItemView` of this size. Default size is `m`.
 
 ```tsx
 <TimeSelection size="s" />
@@ -132,7 +132,7 @@ To control the size of the rows use the `size` property: a row is as high as a t
 
 A column shows seven rows by default; the rows fade out and turn away towards its edges. Set the height from the outside with `style` or `className`.
 
-The option of the value stays in the middle of its column, on a band across the columns. When the value changes, the columns turn to it. The first and the last options reach the middle too: there is empty room above and below them for that.
+The option of the value stays in the middle of its column, where the column is highlighted like a selected `ListItemView`. When the value changes, the columns turn to it. The first and the last options reach the middle too: there is empty room above and below them for that.
 
 ## Focus
 

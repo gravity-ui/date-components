@@ -1,5 +1,5 @@
 import type {DateTime} from '@gravity-ui/date-utils';
-import type {TextInputSize} from '@gravity-ui/uikit';
+import type {ListItemViewProps} from '@gravity-ui/uikit';
 
 import type {AccessibilityProps, DomProps, FocusEvents, StyleProps} from '../types';
 
@@ -41,8 +41,9 @@ export interface TimeSelectionProps extends DomProps, StyleProps, AccessibilityP
     onFocusViewUpdate?: (view: TimeSelectionView) => void;
     /**
      * Handler that is called when an option is picked: with a click (the selected option
-     * included), a key or a scroll that stops at it. `view` is the column of the option,
-     * `meridiem` for the AM/PM column, and `source` is what has picked it.
+     * included), a key or a scroll that stops at it. A click is reported at once, the keys and
+     * a scroll with their last pick when they stop for 300 ms. `view` is the column of the
+     * option, `meridiem` for the AM/PM column, and `source` is what has picked it.
      */
     onUpdate?: (
         value: DateTime,
@@ -58,10 +59,10 @@ export interface TimeSelectionProps extends DomProps, StyleProps, AccessibilityP
     /** Whether the value is immutable. */
     readOnly?: boolean;
     /**
-     * The size of the rows, the same as the size of a text field.
+     * The size of the rows, the size of the uikit `ListItemView` each of them is.
      * @default 'm'
      */
-    size?: TextInputSize;
+    size?: ListItemViewProps['size'];
     /**
      * Whether to leave the unavailable options out instead of showing them as disabled.
      * @default false
