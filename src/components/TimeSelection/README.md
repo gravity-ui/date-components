@@ -33,7 +33,7 @@ const [value, setValue] = React.useState<DateTime | null>(null);
 <TimeSelection value={value} onUpdate={setValue} />;
 ```
 
-`onUpdate` is called on a pick with the view of the column the option is in (`meridiem` for the AM/PM column) and with what has picked it: `click`, `keyboard` or `scroll`. A click is reported at once, on the option that is already selected too. A scroll and the keys pick on every step: the columns show each step at once, and `onUpdate` gets the last one when they stop for 300 ms. So a click tells best that the user is done. The columns always go in the same order — hours, minutes, seconds, milliseconds, AM/PM — so a click in the last of them can close a popup.
+`onUpdate` is called on a pick with the view of the column the option is in (`meridiem` for the AM/PM column) and with what has picked it: `click`, `keyboard` or `scroll`. A click is reported at once, on the option that is already selected too. A scroll is reported when the column stops, and a key when it is released: a held key goes through the options at once, and `onUpdate` gets the last of them. So a click tells best that the user is done. The columns always go in the same order — hours, minutes, seconds, milliseconds, AM/PM — so a click in the last of them can close a popup.
 
 ```tsx
 <TimeSelection
@@ -49,7 +49,7 @@ const [value, setValue] = React.useState<DateTime | null>(null);
 
 ### Scroll
 
-A column picks the option it stops at in the middle. A short scroll brings the option of the value back, a longer one goes to the next option; a column does not stop at an unavailable option. Only a scroll by the user picks — with a mouse wheel, a touchpad or a finger. A click on an option scrolls it to the middle and picks it as well.
+A column picks the option it stops at in the middle. A short scroll brings the option of the value back, a longer one goes to the next option. A column scrolls only between its first and last available options: it passes over the unavailable options between them, and the ones beyond them are shown but out of reach. Only a scroll by the user picks — with a mouse wheel, a touchpad or a finger. A click on an option scrolls it to the middle and picks it as well.
 
 ### Min and max value
 
@@ -130,9 +130,9 @@ To control the size of the rows use the `size` property: every row is a uikit `L
 <TimeSelection size="xl" />
 ```
 
-A column shows seven rows by default; the rows fade out and turn away towards its edges. Set the height from the outside with `style` or `className`.
+A column shows seven rows by default; the rows fade out at its edges. Set the height from the outside with `style` or `className`.
 
-The option of the value stays in the middle of its column, where the column is highlighted like a selected `ListItemView`. When the value changes, the columns turn to it. The first and the last options reach the middle too: there is empty room above and below them for that.
+The option of the value stays in the middle of its column, where the column is highlighted like a selected `ListItemView`. A column with nothing selected — while there is no value, or when its unit is not among the options — shows the middle like a hovered `ListItemView`, so that it is still seen where the column picks. When the value changes, the columns turn to it. The first and the last available options reach the middle too: the room above and below them shows the options out of reach, if there are any.
 
 ## Focus
 
@@ -168,7 +168,7 @@ The state of the `TimeSelection` where you don't want the user to be able to int
 
 ## Keyboard
 
-The keys change the value at once, and the column turns after it. While a column has nothing selected, the first `ArrowUp` or `ArrowDown` picks the option it stops at.
+The keys change the value at once, and the column turns after it; `onUpdate` is called when the key is released. While a column has nothing selected, the first `ArrowUp` or `ArrowDown` picks the option it stops at.
 
 | Key                      | Action                                                            |
 | :----------------------- | :---------------------------------------------------------------- |

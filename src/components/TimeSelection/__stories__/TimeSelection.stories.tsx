@@ -128,3 +128,28 @@ export const MinMaxValue = Default.extend({
         },
     },
 });
+
+// One unavailable option, the available ones after it, then two unavailable in a row
+const UNAVAILABLE_HOURS = [11, 14, 15];
+const UNAVAILABLE_MINUTES = [32, 35, 36];
+
+export const UnavailableTime = Default.extend({
+    render: (args) => (
+        <Flex direction="column" gap="2">
+            <Text color="secondary">Unavailable: hours 11, 14, 15 and minutes 32, 35, 36</Text>
+            <TimeSelection
+                {...args}
+                defaultValue={sampleValue}
+                isTimeUnavailable={(date, view) =>
+                    (view === 'hours' && UNAVAILABLE_HOURS.includes(date.hour())) ||
+                    (view === 'minutes' && UNAVAILABLE_MINUTES.includes(date.minute()))
+                }
+            />
+        </Flex>
+    ),
+    parameters: {
+        controls: {
+            exclude: ['value', 'defaultValue', 'maxValue', 'minValue', 'placeholderValue'],
+        },
+    },
+});

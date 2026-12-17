@@ -28,25 +28,27 @@ function column(scope: Scope, name: string) {
     return scope.getByRole('spinbutton', {name, exact: true});
 }
 
+function rows(scope: Scope, columnName: string) {
+    return Array.from(
+        column(scope, columnName).element().querySelectorAll<HTMLElement>('[aria-hidden]'),
+    );
+}
+
 /**
  * The rows are hidden from assistive technologies, so they are found by their text. A click
  * scrolls a row out of view into it first, so the tests click the visible ones: three rows
  * above the middle one and three below
  */
 function row(scope: Scope, columnName: string, label: string) {
-    const element = Array.from(column(scope, columnName).element().children).find(
-        (child) => child.textContent === label,
-    );
-    if (!(element instanceof HTMLElement)) {
+    const element = rows(scope, columnName).find((child) => child.textContent === label);
+    if (!element) {
         throw new Error(`No row ${label} in ${columnName}`);
     }
     return element;
 }
 
 function rowLabels(scope: Scope, columnName: string) {
-    return Array.from(column(scope, columnName).element().children).map(
-        (child) => child.textContent,
-    );
+    return rows(scope, columnName).map((child) => child.textContent);
 }
 
 function columnLabels(scope: Scope) {
@@ -73,11 +75,6 @@ function focused() {
 
 function lastValue(onUpdate: Mock, format = FORMAT) {
     return (onUpdate.mock.lastCall?.[0] as DateTime).format(format);
-}
-
-/** The last reported value, to wait for: a scroll and the keys report when they stop */
-function lastReported(onUpdate: Mock) {
-    return () => (onUpdate.mock.lastCall?.[0] as DateTime | undefined)?.format(FORMAT);
 }
 
 function isCentered(scope: Scope, columnName: string, label: string) {
@@ -341,20 +338,28 @@ describe('TimeSelection', () => {
             expect(onUpdate).toHaveBeenCalledTimes(1);
         });
 
-        it('does not stop at an unavailable option', async () => {
+        it('scrolls only between the available options and passes the unavailable ones among them', async () => {
             const onUpdate = vi.fn();
             const screen = await render(
                 <Controlled
-                    value={middle}
+                    value={time('2024-01-15T08:30:00')}
                     minValue={time('2024-01-15T08:00:00')}
+                    maxValue={time('2024-01-15T20:59:00')}
+                    isTimeUnavailable={(date, view) => view === 'hours' && date.hour() === 12}
                     onUpdate={onUpdate}
                 />,
             );
+            const hours = column(screen, 'Hours').element();
+            const rowHeight = row(screen, 'Hours', '08').offsetHeight;
 
-            scrollToRow(screen, 'Hours', '03');
+            // The options out of reach are still shown
+            expect(rowLabels(screen, 'Hours')).toHaveLength(24);
+            expect(hours.scrollTop).toBe(0);
+            expect(hours.scrollHeight - hours.clientHeight).toBe(rowHeight * 12);
+
+            scrollToRow(screen, 'Hours', '12', 5);
             await expect.poll(() => onUpdate.mock.calls.length).toBe(1);
-            expect(lastValue(onUpdate)).toBe('2024-01-15T08:30:00');
-            expect(isCentered(screen, 'Hours', '08')).toBe(true);
+            expect(lastValue(onUpdate)).toBe('2024-01-15T13:30:00');
         });
 
         it('goes back to the option of the value when the value does not change', async () => {
@@ -414,7 +419,7 @@ describe('TimeSelection', () => {
                 </div>,
             );
             await expect.poll(() => isCentered(screen, 'Hours', '13')).toBe(true);
-            expect(isCentered(screen, 'Minutes', '30')).toBe(true);
+            await expect.poll(() => isCentered(screen, 'Minutes', '30')).toBe(true);
             expect(hours && behaviors(hours)).toEqual(['instant']);
         });
 
@@ -460,39 +465,40 @@ describe('TimeSelection', () => {
             }
 
             expect(hours).toEqual(['11', '10', '09', '14', '09', '23', '00']);
-            await expect.poll(lastReported(onUpdate)).toBe('2024-01-15T00:30:45');
+            expect(onUpdate).toHaveBeenCalledTimes(keys.length);
+            expect(lastValue(onUpdate)).toBe('2024-01-15T00:30:45');
             expect(onUpdate).toHaveBeenLastCalledWith(expect.anything(), 'hours', 'keyboard');
             expect(focused()).toBe('Hours 00');
             await expect.poll(() => isCentered(screen, 'Hours', '00')).toBe(true);
         });
 
-        it('reports a held key and a series of scrolls once they stop', async () => {
+        it('reports a held key when it is released or focus leaves', async () => {
             const onUpdate = vi.fn();
             const screen = await render(
-                <Controlled
-                    value={time('2024-01-15T10:05:00')}
-                    defaultFocusView="minutes"
-                    onUpdate={onUpdate}
-                />,
+                <div>
+                    <Controlled
+                        value={time('2024-01-15T10:05:00')}
+                        defaultFocusView="minutes"
+                        onUpdate={onUpdate}
+                    />
+                    <button type="button">After</button>
+                </div>,
             );
             await expect.poll(focused).toBe('Minutes 05');
 
             // The value is shown at once
-            await userEvent.keyboard('{ArrowUp>20}{/ArrowUp}');
+            await userEvent.keyboard('{ArrowUp>20}');
             expect(focused()).toBe('Minutes 25');
             expect(onUpdate).not.toHaveBeenCalled();
-            await expect.poll(() => onUpdate.mock.calls.length).toBe(1);
+            await userEvent.keyboard('{/ArrowUp}');
+            expect(onUpdate).toHaveBeenCalledTimes(1);
             expect(lastValue(onUpdate)).toBe('2024-01-15T10:25:00');
 
-            for (const label of ['26', '27', '28']) {
-                scrollToRow(screen, 'Minutes', label);
-                await new Promise((resolve) => setTimeout(resolve, 50));
-            }
-            await expect.poll(() => onUpdate.mock.calls.length).toBe(2);
-            await settle();
+            await userEvent.keyboard('{ArrowUp>3}');
+            await screen.getByRole('button', {name: 'After'}).click();
+            await userEvent.keyboard('{/ArrowUp}');
             expect(onUpdate).toHaveBeenCalledTimes(2);
             expect(lastValue(onUpdate)).toBe('2024-01-15T10:28:00');
-            expect(onUpdate).toHaveBeenLastCalledWith(expect.anything(), 'minutes', 'scroll');
         });
 
         it('picks the option the column stops at with the first arrow while nothing is selected', async () => {
@@ -511,7 +517,7 @@ describe('TimeSelection', () => {
             expect(valueTexts(screen)).toEqual(['08', '15']);
 
             await userEvent.keyboard('{ArrowDown}');
-            await expect.poll(lastReported(onUpdate)).toBe('2024-03-10T07:15:20');
+            expect(lastValue(onUpdate)).toBe('2024-03-10T07:15:20');
         });
 
         it('moves focus to the next column with Enter, but not while it is held', async () => {
@@ -803,7 +809,7 @@ describe('TimeSelection', () => {
 
             await userEvent.keyboard('{ArrowUp}{ArrowRight}{ArrowUp}');
             expect(valueTexts(screen)).toEqual(['14', '32']);
-            await expect.poll(lastReported(onUpdate)).toBe('2024-01-15T14:32:45');
+            expect(lastValue(onUpdate)).toBe('2024-01-15T14:32:45');
         });
     });
 
@@ -937,6 +943,17 @@ describe.skipIf(skipVisualRegressionTests)('Visual tests', () => {
                 value={value}
                 minValue={time('2024-01-15T09:28:00')}
                 maxValue={time('2024-01-15T11:31:00')}
+            />,
+        );
+        await expect(screen.getByTestId('time-selection')).toMatchScreenshot();
+    });
+
+    test('without a value', async () => {
+        const screen = await render(
+            <TimeSelection
+                data-qa="time-selection"
+                value={null}
+                placeholderValue={time('2024-01-15T10:30:00')}
             />,
         );
         await expect(screen.getByTestId('time-selection')).toMatchScreenshot();

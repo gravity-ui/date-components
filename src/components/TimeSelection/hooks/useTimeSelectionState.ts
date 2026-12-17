@@ -1,7 +1,7 @@
 import React from 'react';
 
 import type {DateTime} from '@gravity-ui/date-utils';
-import {useControlledState, useTimeout} from '@gravity-ui/uikit';
+import {useControlledState} from '@gravity-ui/uikit';
 
 import {constrainValue, createPlaceholderValue} from '../../utils/dates';
 import {useDefaultTimeZone} from '../../utils/useDefaultTimeZone';
@@ -20,14 +20,10 @@ import type {TimeSelectionColumn, TimeSelectionItem} from '../utils';
 
 const DEFAULT_VIEWS: TimeSelectionView[] = ['hours', 'minutes'];
 
-/** A scroll and the keys pick on every step: `onUpdate` gets the last pick once they stop for this long */
-const UPDATE_DELAY = 300;
-
 interface PendingUpdate {
     column: TimeSelectionColumn;
     /** The moment of the value the pick was made on: another value from the outside drops the pick */
     from: number | undefined;
-    source: TimeSelectionUpdateSource;
     value: DateTime;
 }
 
@@ -44,6 +40,8 @@ interface TimeSelectionColumnState {
 
 interface TimeSelectionState {
     columns: TimeSelectionColumnState[];
+    /** Reports the pick of the keys: they pick on every press, also while a key is held */
+    commit: () => void;
     disabled: boolean;
     readOnly: boolean;
     /** Returns false when the option cannot be picked */
@@ -52,8 +50,6 @@ interface TimeSelectionState {
         item: TimeSelectionItem,
         source: TimeSelectionUpdateSource,
     ) => boolean;
-    /** The moment of the value, to tell when it changes */
-    valueKey: number | undefined;
 }
 
 type TimeSelectionStateOptions = Pick<
@@ -91,15 +87,8 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
         DateTime,
         [TimeSelectionColumn, TimeSelectionUpdateSource]
     >(props.value, props.defaultValue ?? null, props.onUpdate);
-    // The pick of a scroll or a key is shown at once and reported later
+    // The pick of a key is shown at once and reported when the key is released
     const [pending, setPending] = React.useState<PendingUpdate | null>(null);
-    // Keeps its identity while the pick waits, so that a render does not restart the wait
-    const reportPending = React.useCallback(() => {
-        setPending(null);
-        if (pending && pending.from === value?.valueOf()) {
-            setValue(pending.value, pending.column, pending.source);
-        }
-    }, [pending, setValue, value]);
 
     const inputTimeZone = useDefaultTimeZone(props.value || props.defaultValue || placeholderValue);
     const timeZone = props.timeZone || inputTimeZone;
@@ -158,16 +147,24 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
                       maxValue,
                   )
         ).timeZone(inputTimeZone);
-        if (source === 'click') {
+        if (source === 'keyboard') {
+            setPending({column, from: value?.valueOf(), value: next});
+        } else {
             setPending(null);
             setValue(next, column, source);
-        } else {
-            setPending({column, from: value?.valueOf(), source, value: next});
         }
         return true;
     };
 
-    useTimeout(reportPending, pending ? UPDATE_DELAY : null);
+    const commit = () => {
+        if (!pending) {
+            return;
+        }
+        setPending(null);
+        if (pending.from === value?.valueOf()) {
+            setValue(pending.value, pending.column, 'keyboard');
+        }
+    };
 
-    return {columns, disabled, readOnly, selectItem, valueKey: displayValue?.valueOf()};
+    return {columns, commit, disabled, readOnly, selectItem};
 }

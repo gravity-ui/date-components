@@ -7,6 +7,7 @@ $block: '.#{variables.$ns}time-selection';
     // height of a column and to place the band in its middle
     --_--row-height: var(--g-list-item-view-min-height, 28px);
     --_--column-width: 48px;
+    --_--fade-size: 24px;
     --g-list-item-view-padding-inline: var(--g-spacing-1);
 
     display: inline-flex;
@@ -14,29 +15,6 @@ $block: '.#{variables.$ns}time-selection';
 
     box-sizing: border-box;
     height: calc(var(--_--row-height) * 7);
-
-    // The rows turn away towards the edges, like on a wheel. They turn inside their rows: a
-    // column stops at the box of a row, and Firefox would take the turned one
-    @supports (animation-timeline: view()) {
-        &__row-text {
-            animation-name: time-selection-wheel;
-            animation-timing-function: linear;
-            animation-fill-mode: both;
-            animation-timeline: view();
-        }
-    }
-
-    @keyframes time-selection-wheel {
-        from {
-            transform: rotateX(-70deg) scale(0.9);
-        }
-        50% {
-            transform: none;
-        }
-        to {
-            transform: rotateX(70deg) scale(0.9);
-        }
-    }
 
     &_size_s {
         --_--row-height: var(--g-list-item-view-min-height, 24px);
@@ -75,6 +53,8 @@ $block: '.#{variables.$ns}time-selection';
         position: relative;
 
         overflow-y: auto;
+        overflow-anchor: none;
+
         overscroll-behavior: contain;
         flex: 1 1 auto;
 
@@ -83,21 +63,28 @@ $block: '.#{variables.$ns}time-selection';
         scroll-snap-type: y mandatory;
         scrollbar-width: none;
 
-        mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent);
+        mask-image: linear-gradient(
+            transparent,
+            #000 var(--_--fade-size),
+            #000 calc(100% - var(--_--fade-size)),
+            transparent
+        );
 
         &::-webkit-scrollbar {
             display: none;
         }
+    }
 
-        // Room above the first row and below the last one, so that they reach the middle too.
-        // Firefox leaves the padding of a scroll container out of what it can scroll
-        &::before,
-        &::after {
-            display: block;
+    // The rows beyond the edge stay out of the reach of the scroll
+    &__edge {
+        overflow: clip;
 
-            height: calc(50% - var(--_--row-height) / 2);
+        height: calc(50% - var(--_--row-height) / 2);
 
-            content: '';
+        &_side_start {
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
         }
     }
 
@@ -106,13 +93,8 @@ $block: '.#{variables.$ns}time-selection';
         overflow-y: hidden;
     }
 
-    &__row {
+    &__row_snap {
         scroll-snap-align: center;
-
-        // The column does not stop at an unavailable option
-        &_disabled {
-            scroll-snap-align: none;
-        }
     }
 
     &__row-text {

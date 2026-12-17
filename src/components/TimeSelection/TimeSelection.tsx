@@ -37,6 +37,12 @@ const PAGE_ROWS = 5;
 /** Where there is no `scrollend`, a scroll is over when the column has been still for this long */
 const SCROLL_END_DELAY = 150;
 
+/**
+ * A column has stopped when it stays still for this long after the end of a scroll: Firefox
+ * ends a scroll on every turn of the wheel
+ */
+const SETTLE_DELAY = 100;
+
 /** The keys that would scroll the column natively */
 const SCROLL_KEYS = new Set(['ArrowDown', 'ArrowUp', 'End', 'Home', 'PageDown', 'PageUp', ' ']);
 
@@ -53,8 +59,13 @@ function focusColumn(columns: Map<TimeSelectionColumn, HTMLElement>, column: Tim
     }
 }
 
+/** A row the column scrolls to: the edge with the rows above them comes first */
+function getRow(scroller: HTMLElement, index: number) {
+    return scroller.children[index + 1];
+}
+
 function getMiddleIndex(scroller: HTMLElement) {
-    const first = scroller.firstElementChild;
+    const first = getRow(scroller, 0);
     if (!(first instanceof HTMLElement) || first.offsetHeight === 0) {
         return -1;
     }
@@ -63,7 +74,7 @@ function getMiddleIndex(scroller: HTMLElement) {
 }
 
 function scrollToRow(scroller: HTMLElement, index: number, animate: boolean) {
-    const row = scroller.children[index];
+    const row = getRow(scroller, index);
     if (!(row instanceof HTMLElement)) {
         return;
     }
@@ -73,6 +84,22 @@ function scrollToRow(scroller: HTMLElement, index: number, animate: boolean) {
     }
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     scroller.scrollTo({behavior: animate && !reduceMotion ? 'smooth' : 'instant', top});
+}
+
+/**
+ * The rows a column scrolls through: from the first available option to the last one, with the
+ * option it rests on
+ */
+function getReachableRange(items: TimeSelectionItem[], centeredIndex: number) {
+    let start = centeredIndex === -1 ? items.length : centeredIndex;
+    let end = centeredIndex;
+    items.forEach((item, index) => {
+        if (!item.disabled) {
+            start = Math.min(start, index);
+            end = Math.max(end, index);
+        }
+    });
+    return {end, start};
 }
 
 function findAvailable(items: TimeSelectionItem[], from: number, step: -1 | 1) {
@@ -119,6 +146,8 @@ interface TimeSelectionColumnViewProps {
     disabled: boolean;
     items: TimeSelectionItem[];
     label: string;
+    /** Reports the pick of the keys */
+    onCommit: () => void;
     onFocusColumn: (column: TimeSelectionColumn) => void;
     onMove: (column: TimeSelectionColumn, offset: -1 | 1) => void;
     /** Returns false when the option cannot be picked */
@@ -131,8 +160,6 @@ interface TimeSelectionColumnViewProps {
     scrollerRef: React.Ref<HTMLDivElement>;
     selectedId: string | undefined;
     size: ListItemViewProps['size'];
-    /** Changes with the value and with every pick: both bring the column back to its option */
-    valueKey: string;
     valueNow: number | undefined;
     valueText: string | undefined;
 }
@@ -143,6 +170,7 @@ function TimeSelectionColumnView({
     disabled,
     items,
     label,
+    onCommit,
     onFocusColumn,
     onMove,
     onSelect,
@@ -150,7 +178,6 @@ function TimeSelectionColumnView({
     scrollerRef,
     selectedId,
     size,
-    valueKey,
     valueNow,
     valueText,
 }: TimeSelectionColumnViewProps) {
@@ -160,14 +187,29 @@ function TimeSelectionColumnView({
     // A column that was hidden has nothing to animate from
     const shownRef = React.useRef(false);
     const scrollTimerRef = React.useRef<number>();
+    // The column settles some time after a scroll, when the value may have changed
+    const settleRef = React.useRef(() => {});
     // Only a scroll by the user picks: the column also scrolls after the value itself, and the
     // end of such a scroll can come when the value has already changed again
     const userScrollRef = React.useRef(false);
     // A column that was hidden is centered once it is laid out again
     const [laidOut, setLaidOut] = React.useState(true);
+    // Every pick brings the column to the option of the value, also when the value stays
+    const [pickCount, setPickCount] = React.useState(0);
 
     const available = items.filter((item) => !item.disabled);
     const centeredIndex = items.findIndex((item) => item.id === centeredId);
+    const range = getReachableRange(items, centeredIndex);
+    const reachable = items.slice(range.start, range.end + 1);
+    const centeredRow = centeredIndex - range.start;
+
+    const pick = (item: TimeSelectionItem, source: TimeSelectionUpdateSource) => {
+        if (!onSelect(column, item, source)) {
+            return false;
+        }
+        setPickCount((count) => count + 1);
+        return true;
+    };
 
     const settle = () => {
         const scroller = ref.current;
@@ -176,15 +218,15 @@ function TimeSelectionColumnView({
         if (!scroller) {
             return;
         }
-        const item = items[getMiddleIndex(scroller)];
-        if (item && item.id !== centeredId && (!userScroll || !onSelect(column, item, 'scroll'))) {
-            scrollToRow(scroller, centeredIndex, true);
+        const item = reachable[getMiddleIndex(scroller)];
+        if (item && item.id !== centeredId && (!userScroll || !pick(item, 'scroll'))) {
+            scrollToRow(scroller, centeredRow, true);
         }
     };
 
     const handleClick = (item: TimeSelectionItem) => {
         userScrollRef.current = false;
-        onSelect(column, item, 'click');
+        pick(item, 'click');
     };
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -213,30 +255,64 @@ function TimeSelectionColumnView({
         userScrollRef.current = false;
         const index = getKeyTarget(event.key, items, centeredIndex, selectedId !== undefined);
         if (index !== undefined && (index !== centeredIndex || selectedId === undefined)) {
-            onSelect(column, items[index], 'keyboard');
+            pick(items[index], 'keyboard');
         }
+    };
+
+    const scheduleSettle = (delay: number) => {
+        window.clearTimeout(scrollTimerRef.current);
+        scrollTimerRef.current = window.setTimeout(() => settleRef.current(), delay);
     };
 
     const handleScroll = () => {
+        window.clearTimeout(scrollTimerRef.current);
         if (!hasScrollEnd()) {
-            window.clearTimeout(scrollTimerRef.current);
-            scrollTimerRef.current = window.setTimeout(settle, SCROLL_END_DELAY);
+            scheduleSettle(SCROLL_END_DELAY);
         }
     };
 
+    // A turn of the wheel that scrolls no more, at the end of the column, settles it too
+    const handleUserScroll = () => {
+        userScrollRef.current = true;
+        scheduleSettle(SETTLE_DELAY);
+    };
+
+    const renderRow = (item: TimeSelectionItem) => (
+        <ListItemView
+            key={item.id}
+            aria-hidden
+            // The column passes over an unavailable option, unless the value is there
+            className={b('row', {snap: !item.disabled || item.id === centeredId})}
+            disabled={item.disabled}
+            hovered={false}
+            size={size}
+            onClick={() => handleClick(item)}
+        >
+            <span className={b('row-text')}>{item.label}</span>
+        </ListItemView>
+    );
+
     useLayoutEffect(() => {
+        settleRef.current = settle;
+    });
+
+    useLayoutEffect(() => {
+        // The column follows the value, so a scroll that was about to settle is over
+        window.clearTimeout(scrollTimerRef.current);
+        userScrollRef.current = false;
         const scroller = ref.current;
         if (!scroller) {
             return;
         }
         if (scroller.clientHeight === 0) {
             shownRef.current = false;
+            // Safari does not report a column that is hidden from the start
+            setLaidOut(false);
             return;
         }
-        userScrollRef.current = false;
-        scrollToRow(scroller, centeredIndex, shownRef.current);
+        scrollToRow(scroller, centeredRow, shownRef.current);
         shownRef.current = true;
-    }, [centeredIndex, laidOut, size, valueKey]);
+    }, [centeredRow, laidOut, pickCount, size]);
 
     // React 18 has no `onScrollEnd`
     React.useEffect(() => {
@@ -244,8 +320,9 @@ function TimeSelectionColumnView({
         if (!scroller || !hasScrollEnd()) {
             return undefined;
         }
-        scroller.addEventListener('scrollend', settle);
-        return () => scroller.removeEventListener('scrollend', settle);
+        const handleScrollEnd = () => scheduleSettle(SETTLE_DELAY);
+        scroller.addEventListener('scrollend', handleScrollEnd);
+        return () => scroller.removeEventListener('scrollend', handleScrollEnd);
     });
 
     React.useEffect(() => {
@@ -260,12 +337,13 @@ function TimeSelectionColumnView({
 
     return (
         <div className={b('column')}>
-            {/* The middle row of the column: the rows turn behind it */}
+            {/* The middle row of the column: the rows pass behind it. With nothing selected it
+                still shows where the column picks */}
             <ListItemView
                 aria-hidden
                 className={b('band')}
                 disabled={disabled}
-                hovered={false}
+                hovered={selectedId === undefined}
                 selected={selectedId !== undefined}
                 selectionStyle="highlight"
                 size={size}
@@ -287,27 +365,20 @@ function TimeSelectionColumnView({
                 className={b('wheel')}
                 onFocus={() => onFocusColumn(column)}
                 onKeyDown={handleKeyDown}
+                onKeyUp={onCommit}
                 onScroll={handleScroll}
-                onTouchStart={() => {
-                    userScrollRef.current = true;
-                }}
-                onWheel={() => {
-                    userScrollRef.current = true;
-                }}
+                onTouchStart={handleUserScroll}
+                onWheel={handleUserScroll}
             >
-                {items.map((item) => (
-                    <ListItemView
-                        key={item.id}
-                        aria-hidden
-                        className={b('row', {disabled: item.disabled})}
-                        disabled={item.disabled}
-                        hovered={false}
-                        size={size}
-                        onClick={() => handleClick(item)}
-                    >
-                        <span className={b('row-text')}>{item.label}</span>
-                    </ListItemView>
-                ))}
+                {/* The room above the first row and below the last one, so that they reach the
+                    middle too. It shows the rows out of the reach of the scroll */}
+                <div className={b('edge', {side: 'start'})}>
+                    {items.slice(0, range.start).map(renderRow)}
+                </div>
+                {reachable.map(renderRow)}
+                <div className={b('edge', {side: 'end'})}>
+                    {items.slice(range.end + 1).map(renderRow)}
+                </div>
             </div>
         </div>
     );
@@ -323,9 +394,11 @@ export function TimeSelection(props: TimeSelectionProps) {
         TimeSelectionView | null,
         TimeSelectionView
     >(props.focusedView, props.defaultFocusView ?? null, props.onFocusViewUpdate);
-    const [pickCount, setPickCount] = React.useState(0);
     const {focusWithinProps} = useFocusWithin({
-        onBlurWithin: props.onBlur,
+        onBlurWithin: (event) => {
+            state.commit();
+            props.onBlur?.(event);
+        },
         onFocusWithin: props.onFocus,
     });
 
@@ -355,7 +428,6 @@ export function TimeSelection(props: TimeSelectionProps) {
         if (!state.selectItem(column, item, source)) {
             return false;
         }
-        setPickCount((count) => count + 1);
         const next = getNeighbor(column, 1);
         if (source === 'click' && next) {
             focusColumn(columnsRef.current, next);
@@ -389,6 +461,7 @@ export function TimeSelection(props: TimeSelectionProps) {
                     disabled={state.disabled}
                     items={items}
                     label={t(COLUMN_LABEL_KEYS[column])}
+                    onCommit={state.commit}
                     onFocusColumn={handleFocusColumn}
                     onMove={handleMove}
                     onSelect={handleSelect}
@@ -402,7 +475,6 @@ export function TimeSelection(props: TimeSelectionProps) {
                     }}
                     selectedId={selectedId}
                     size={size}
-                    valueKey={`${state.valueKey}|${pickCount}`}
                     valueNow={valueNow}
                     valueText={valueText}
                 />
