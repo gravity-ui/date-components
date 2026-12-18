@@ -147,7 +147,10 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
                       maxValue,
                   )
         ).timeZone(inputTimeZone);
-        if (source === 'keyboard') {
+        // A pick that keeps the value is not reported
+        if (next.valueOf() === value?.valueOf()) {
+            setPending(null);
+        } else if (source === 'keyboard') {
             setPending({column, from: value?.valueOf(), value: next});
         } else {
             setPending(null);

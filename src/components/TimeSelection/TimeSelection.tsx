@@ -53,8 +53,8 @@ function hasScrollEnd() {
 
 function focusColumn(columns: Map<TimeSelectionColumn, HTMLElement>, column: TimeSelectionColumn) {
     const element = columns.get(column);
-    // A disabled column has no tab stop, but Firefox focuses any scroll container
-    if (element && element.tabIndex >= 0) {
+    // A disabled column has no tabindex, but Firefox focuses any scroll container
+    if (element?.hasAttribute('tabindex')) {
         element.focus({preventScroll: true});
     }
 }
@@ -121,15 +121,15 @@ function getKeyTarget(key: string, items: TimeSelectionItem[], index: number, se
                 return index;
             }
             return key === 'ArrowUp'
-                ? findAvailable(items, index + 1, 1)
-                : findAvailable(items, index - 1, -1);
+                ? findAvailable(items, index - 1, -1)
+                : findAvailable(items, index + 1, 1);
         case 'PageUp': {
-            const target = Math.min(index + PAGE_ROWS, last);
-            return findAvailable(items, target, 1) ?? findAvailable(items, target, -1);
-        }
-        case 'PageDown': {
             const target = Math.max(index - PAGE_ROWS, 0);
             return findAvailable(items, target, -1) ?? findAvailable(items, target, 1);
+        }
+        case 'PageDown': {
+            const target = Math.min(index + PAGE_ROWS, last);
+            return findAvailable(items, target, 1) ?? findAvailable(items, target, -1);
         }
         case 'Home':
             return findAvailable(items, 0, 1);
@@ -160,6 +160,7 @@ interface TimeSelectionColumnViewProps {
     scrollerRef: React.Ref<HTMLDivElement>;
     selectedId: string | undefined;
     size: ListItemViewProps['size'];
+    tabIndex: number;
     valueNow: number | undefined;
     valueText: string | undefined;
 }
@@ -178,6 +179,7 @@ function TimeSelectionColumnView({
     scrollerRef,
     selectedId,
     size,
+    tabIndex,
     valueNow,
     valueText,
 }: TimeSelectionColumnViewProps) {
@@ -361,7 +363,7 @@ function TimeSelectionColumnView({
                 aria-valuetext={valueText}
                 aria-readonly={readOnly || undefined}
                 aria-disabled={disabled || undefined}
-                tabIndex={disabled ? undefined : 0}
+                tabIndex={disabled ? undefined : tabIndex}
                 className={b('wheel')}
                 onFocus={() => onFocusColumn(column)}
                 onKeyDown={handleKeyDown}
@@ -389,6 +391,7 @@ export function TimeSelection(props: TimeSelectionProps) {
     const state = useTimeSelectionState(props);
     const {t} = i18n.useTranslation();
     const columnsRef = React.useRef(new Map<TimeSelectionColumn, HTMLElement>());
+    const [activeColumn, setActiveColumn] = React.useState<TimeSelectionColumn>();
 
     const [focusedView, setFocusedView] = useControlledState<
         TimeSelectionView | null,
@@ -402,12 +405,18 @@ export function TimeSelection(props: TimeSelectionProps) {
         onFocusWithin: props.onFocus,
     });
 
+    // The component is one tab stop: the column focused last, the first one before that
+    const tabColumn = state.columns.some((entry) => entry.column === activeColumn)
+        ? activeColumn
+        : state.columns[0]?.column;
+
     const getNeighbor = (column: TimeSelectionColumn, offset: -1 | 1) => {
         const index = state.columns.findIndex((entry) => entry.column === column);
         return index === -1 ? undefined : state.columns[index + offset]?.column;
     };
 
     const handleFocusColumn = (column: TimeSelectionColumn) => {
+        setActiveColumn(column);
         if (column !== 'meridiem') {
             setFocusedView(column);
         }
@@ -475,6 +484,7 @@ export function TimeSelection(props: TimeSelectionProps) {
                     }}
                     selectedId={selectedId}
                     size={size}
+                    tabIndex={column === tabColumn ? 0 : -1}
                     valueNow={valueNow}
                     valueText={valueText}
                 />

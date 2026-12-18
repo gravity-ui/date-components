@@ -33,7 +33,7 @@ const [value, setValue] = React.useState<DateTime | null>(null);
 <TimeSelection value={value} onUpdate={setValue} />;
 ```
 
-`onUpdate` is called on a pick with the view of the column the option is in (`meridiem` for the AM/PM column) and with what has picked it: `click`, `keyboard` or `scroll`. A click is reported at once, on the option that is already selected too. A scroll is reported when the column stops, and a key when it is released: a held key goes through the options at once, and `onUpdate` gets the last of them. So a click tells best that the user is done. The columns always go in the same order — hours, minutes, seconds, milliseconds, AM/PM — so a click in the last of them can close a popup.
+`onUpdate` is called on a pick with the view of the column the option is in (`meridiem` for the AM/PM column) and with what has picked it: `click`, `keyboard` or `scroll`. A click is reported at once, a scroll when the column stops, and a key when it is released: a held key goes through the options at once, and `onUpdate` gets the last of them. A pick that keeps the value — a click on the selected option, say — is not reported. So a click tells best that the user is done. The columns always go in the same order — hours, minutes, seconds, milliseconds, AM/PM — so a click in the last of them can close a popup.
 
 ```tsx
 <TimeSelection
@@ -136,6 +136,8 @@ The option of the value stays in the middle of its column, where the column is h
 
 ## Focus
 
+The component is one tab stop: `Tab` brings focus into the column focused last, the first one at first, and the next `Tab` takes it out. `ArrowLeft` and `ArrowRight` move focus between the columns.
+
 The component does not take focus on its own. Pass `defaultFocusView` to move focus into a column when the component mounts, or `focusedView` to move it whenever the property changes. `focusedView` is a request, not a lock: the user can still move focus to another column, and `onFocusViewUpdate` is called when that happens — by the keyboard, by a click, or after a pick.
 
 After a click on an option, focus goes to the next column; in the last column it stays. A scroll and the keys leave focus where it is.
@@ -172,11 +174,12 @@ The keys change the value at once, and the column turns after it; `onUpdate` is 
 
 | Key                      | Action                                                            |
 | :----------------------- | :---------------------------------------------------------------- |
-| `ArrowUp` `ArrowDown`    | Picks the next or the previous available option                   |
-| `PageUp` `PageDown`      | Picks the available option five rows further or back              |
+| `ArrowUp` `ArrowDown`    | Picks the available option above or below                         |
+| `PageUp` `PageDown`      | Picks the available option five rows above or below               |
 | `Home` `End`             | Picks the first or the last available option                      |
 | `ArrowLeft` `ArrowRight` | Moves focus to the neighboring column; does not wrap at the edges |
 | `Enter`                  | Moves focus to the next column                                    |
+| `Tab`                    | Moves focus out of the component                                  |
 
 ## Properties
 

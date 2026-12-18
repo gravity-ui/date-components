@@ -40,10 +40,11 @@ export interface TimeSelectionProps extends DomProps, StyleProps, AccessibilityP
     /** Handler that is called when focus moves to another column. */
     onFocusViewUpdate?: (view: TimeSelectionView) => void;
     /**
-     * Handler that is called when an option is picked: with a click (the selected option
-     * included), a key or a scroll that stops at it. A click is reported at once, a scroll when
-     * the column stops, a key when it is released: a held key with its last pick. `view` is the
-     * column of the option, `meridiem` for the AM/PM column, and `source` is what has picked it.
+     * Handler that is called when an option is picked: with a click, a key or a scroll that
+     * stops at it. A click is reported at once, a scroll when the column stops, a key when it is
+     * released: a held key with its last pick. A pick that keeps the value is not reported.
+     * `view` is the column of the option, `meridiem` for the AM/PM column, and `source` is what
+     * has picked it.
      */
     onUpdate?: (
         value: DateTime,

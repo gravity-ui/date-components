@@ -201,9 +201,9 @@ describe('TimeSelection', () => {
                 />,
             );
 
-            // The option that is already selected is reported too
+            // The option that is already selected keeps the value
             await userEvent.click(row(screen, 'Hours', '10'));
-            expect(lastValue(onUpdate)).toBe('2024-01-15T10:30:45');
+            expect(onUpdate).not.toHaveBeenCalled();
 
             await userEvent.click(row(screen, 'Hours', '12'));
             expect(lastValue(onUpdate)).toBe('2024-01-15T12:30:45');
@@ -214,7 +214,6 @@ describe('TimeSelection', () => {
             await userEvent.click(row(screen, 'Seconds', '47'));
             expect(lastValue(onUpdate)).toBe('2024-01-15T10:30:47');
             expect(onUpdate.mock.calls.map(([, view, source]) => `${view} ${source}`)).toEqual([
-                'hours click',
                 'hours click',
                 'minutes click',
                 'seconds click',
@@ -458,12 +457,13 @@ describe('TimeSelection', () => {
             await expect.poll(focused).toBe('Hours 10');
 
             const hours: string[] = [];
-            const keys = ['ArrowUp', 'ArrowDown', 'ArrowDown', 'PageUp', 'PageDown', 'End', 'Home'];
+            const keys = ['ArrowDown', 'ArrowUp', 'ArrowUp', 'PageDown', 'PageUp', 'End', 'Home'];
             for (const key of keys) {
                 await userEvent.keyboard(`{${key}}`);
                 hours.push(valueTexts(screen)[0] ?? '');
             }
 
+            // The keys go the way the column scrolls: down to the later options
             expect(hours).toEqual(['11', '10', '09', '14', '09', '23', '00']);
             expect(onUpdate).toHaveBeenCalledTimes(keys.length);
             expect(lastValue(onUpdate)).toBe('2024-01-15T00:30:45');
@@ -487,16 +487,21 @@ describe('TimeSelection', () => {
             await expect.poll(focused).toBe('Minutes 05');
 
             // The value is shown at once
-            await userEvent.keyboard('{ArrowUp>20}');
+            await userEvent.keyboard('{ArrowDown>20}');
             expect(focused()).toBe('Minutes 25');
             expect(onUpdate).not.toHaveBeenCalled();
-            await userEvent.keyboard('{/ArrowUp}');
+            await userEvent.keyboard('{/ArrowDown}');
             expect(onUpdate).toHaveBeenCalledTimes(1);
             expect(lastValue(onUpdate)).toBe('2024-01-15T10:25:00');
 
-            await userEvent.keyboard('{ArrowUp>3}');
+            // The keys come back to the value, so there is nothing to report
+            await userEvent.keyboard('{ArrowDown>3}{ArrowUp>3}{/ArrowUp}{/ArrowDown}');
+            expect(focused()).toBe('Minutes 25');
+            expect(onUpdate).toHaveBeenCalledTimes(1);
+
+            await userEvent.keyboard('{ArrowDown>3}');
             await screen.getByRole('button', {name: 'After'}).click();
-            await userEvent.keyboard('{/ArrowUp}');
+            await userEvent.keyboard('{/ArrowDown}');
             expect(onUpdate).toHaveBeenCalledTimes(2);
             expect(lastValue(onUpdate)).toBe('2024-01-15T10:28:00');
         });
@@ -517,7 +522,7 @@ describe('TimeSelection', () => {
             expect(valueTexts(screen)).toEqual(['08', '15']);
 
             await userEvent.keyboard('{ArrowDown}');
-            expect(lastValue(onUpdate)).toBe('2024-03-10T07:15:20');
+            expect(lastValue(onUpdate)).toBe('2024-03-10T09:15:20');
         });
 
         it('moves focus to the next column with Enter, but not while it is held', async () => {
@@ -670,6 +675,31 @@ describe('TimeSelection', () => {
             expect(onBlur).toHaveBeenCalledTimes(1);
         });
 
+        it('has one tab stop: the column focused last', async () => {
+            const screen = await render(
+                <div>
+                    <input aria-label="Before" />
+                    <TimeSelection value={value} ampm />
+                    <input aria-label="After" />
+                </div>,
+            );
+            const before = screen.getByRole('textbox', {name: 'Before'});
+
+            await before.click();
+            await userEvent.tab();
+            await expect.poll(focused).toBe('Hours 10');
+            await userEvent.tab();
+            await expect.element(screen.getByRole('textbox', {name: 'After'})).toHaveFocus();
+
+            await userEvent.tab({shift: true});
+            await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+            await expect.poll(focused).toBe('AM/PM AM');
+            await userEvent.tab({shift: true});
+            await expect.element(before).toHaveFocus();
+            await userEvent.tab();
+            await expect.poll(focused).toBe('AM/PM AM');
+        });
+
         it('moves focus when focusedView changes', async () => {
             const onFocusViewUpdate = vi.fn();
             const props = {
@@ -807,7 +837,7 @@ describe('TimeSelection', () => {
             );
             expect(hourCall?.[0].format(FORMAT)).toBe('2024-01-15T13:30:45');
 
-            await userEvent.keyboard('{ArrowUp}{ArrowRight}{ArrowUp}');
+            await userEvent.keyboard('{ArrowDown}{ArrowRight}{ArrowDown}');
             expect(valueTexts(screen)).toEqual(['14', '32']);
             expect(lastValue(onUpdate)).toBe('2024-01-15T14:32:45');
         });
