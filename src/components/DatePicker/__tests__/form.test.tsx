@@ -9,6 +9,55 @@ import {render} from '#test-utils/utils';
 
 import {DatePicker} from '../DatePicker';
 
+async function renderControlledForm(format: string, initialIso: string) {
+    const onUpdate = vitest.fn();
+    const onBlur = vitest.fn();
+
+    function TestForm() {
+        const [value, setValue] = React.useState<DateTime | null>(() =>
+            dateTime({input: initialIso, timeZone: 'UTC'}),
+        );
+        const [disabled, setDisabled] = React.useState(false);
+
+        return (
+            <form
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    setDisabled(true);
+                }}
+            >
+                <DatePicker
+                    format={format}
+                    timeZone="UTC"
+                    value={value}
+                    disabled={disabled}
+                    onBlur={onBlur}
+                    onUpdate={(next) => {
+                        onUpdate(next);
+                        setValue(next);
+                    }}
+                />
+                <button type="submit">submit</button>
+                <output>{value?.toISOString()}</output>
+            </form>
+        );
+    }
+
+    const screen = await render(
+        <React.Fragment>
+            <TestForm />
+            <input aria-label="Outside" />
+        </React.Fragment>,
+    );
+    return {
+        combobox: screen.getByRole('combobox'),
+        output: screen.getByRole('status'),
+        outside: screen.getByRole('textbox', {name: 'Outside'}),
+        onUpdate,
+        onBlur,
+    };
+}
+
 describe('DatePicker: form', async () => {
     it('should submit empty value by default', async () => {
         let value;
@@ -65,6 +114,43 @@ describe('DatePicker: form', async () => {
         await userEvent.click(screen.getByRole('button', {name: 'submit'}));
         expect(onSubmit).toHaveBeenCalledTimes(1);
         expect(value).toEqual([['date-field', '2020-01-01T00:00:00.000Z']]);
+    });
+
+    it.each([
+        ['DD.MM.YYYY HH:mm', '2028-02-29T23:59:59.000Z'],
+        ['DD.MM.YYYY HH:mm:ss', '2028-02-29T23:59:59.123Z'],
+    ])('preserves hidden precision on blur without editing (%s)', async (format, initialIso) => {
+        const {combobox, output, outside, onUpdate, onBlur} = await renderControlledForm(
+            format,
+            initialIso,
+        );
+        await userEvent.tab();
+        expect(combobox).toHaveFocus();
+        await userEvent.click(outside);
+
+        await expect.poll(() => onBlur).toHaveBeenCalled();
+        expect(output).toHaveTextContent(initialIso);
+        expect(onUpdate).not.toHaveBeenCalled();
+    });
+
+    it('keeps the edited date when Enter disables the focused picker', async () => {
+        const {combobox, output, onUpdate, onBlur} = await renderControlledForm(
+            'DD.MM.YYYY HH:mm',
+            '2028-02-29T23:59:59.000Z',
+        );
+        await userEvent.tab();
+        await userEvent.keyboard('17122026');
+
+        const editedIso = '2026-12-17T23:59:00.000Z';
+        await expect.element(output).toHaveTextContent(editedIso);
+        expect(combobox).toHaveFocus();
+        onUpdate.mockClear();
+        await userEvent.keyboard('{Enter}');
+
+        await expect.element(combobox).toBeDisabled();
+        await expect.poll(() => onBlur).toHaveBeenCalled();
+        expect(output).toHaveTextContent(editedIso);
+        expect(onUpdate).not.toHaveBeenCalled();
     });
 
     it('supports form reset', async () => {

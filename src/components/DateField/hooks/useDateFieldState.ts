@@ -174,7 +174,10 @@ export function useDateFieldState(props: DateFieldStateOptions): DateFieldState 
         }
 
         // If the display value is complete but invalid, we need to constrain it and emit onChange on blur.
-        if (displayValue.isComplete(allSegments)) {
+        if (
+            displayValue.isComplete(allSegments) &&
+            !displayValue.validate(dateValue, allSegments)
+        ) {
             const newValue = displayValue.toDateTime(dateValue, {
                 setDate: formatInfo.hasDate,
                 setTime: formatInfo.hasTime,
