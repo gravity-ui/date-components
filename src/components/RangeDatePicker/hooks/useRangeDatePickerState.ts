@@ -2,8 +2,7 @@ import type {DateTime} from '@gravity-ui/date-utils';
 
 import {useRangeDateFieldState} from '../../DateField';
 import type {RangeDateFieldStateOptions} from '../../DateField';
-import type {FormatInfo} from '../../DateField/types';
-import {adjustDateToFormat} from '../../DateField/utils';
+import {adjustRangeToFormat} from '../../DateField/utils';
 import type {DatePickerState} from '../../DatePicker';
 import {datePickerStateFactory} from '../../DatePicker/hooks/datePickerStateFactory';
 import {getDateTimeValue} from '../../DatePicker/utils';
@@ -42,11 +41,5 @@ function mergeRangeDateTime(
 function setTimezone(date: RangeValue<DateTime>, timeZone: string): RangeValue<DateTime> {
     const start = date.start.timeZone(timeZone);
     const end = date.end.timeZone(timeZone);
-    return {start, end};
-}
-
-function adjustRangeToFormat(date: RangeValue<DateTime>, sectionsInfo: FormatInfo) {
-    const start = adjustDateToFormat(date.start, sectionsInfo, 'startOf');
-    const end = adjustDateToFormat(date.end, sectionsInfo, 'endOf');
     return {start, end};
 }

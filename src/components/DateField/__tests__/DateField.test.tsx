@@ -196,6 +196,55 @@ describe('DateField', () => {
         });
     });
 
+    describe('hidden units', () => {
+        const format = 'YYYY-MM-DD HH:mm:ss.SSS';
+        const value = dateTime({input: '2024-06-15T12:34:56.123Z', timeZone: 'UTC'});
+
+        it('preserves hidden seconds and milliseconds when editing minutes and leaving the field', async () => {
+            const onUpdate = vi.fn();
+            await render(<DateField defaultValue={value} format="HH:mm" onUpdate={onUpdate} />);
+
+            await userEvent.keyboard('{Tab}{ArrowRight}{ArrowUp}{Tab}');
+
+            expect(onUpdate).toHaveBeenCalledTimes(1);
+            expect(onUpdate.mock.lastCall?.[0].valueOf()).toBe(value.add(1, 'minute').valueOf());
+        });
+
+        it('preserves hidden seconds and milliseconds from an explicit placeholder', async () => {
+            const onUpdate = vi.fn();
+            await render(<DateField placeholderValue={value} format="HH:mm" onUpdate={onUpdate} />);
+
+            await userEvent.keyboard('{Tab}0905{Tab}');
+
+            expect(onUpdate.mock.lastCall?.[0].format(format)).toBe('2024-06-15 09:05:56.123');
+        });
+
+        it('keeps the placeholder day and time when entering a month', async () => {
+            const onUpdate = vi.fn();
+            await render(
+                <DateField placeholderValue={value} format="MM.YYYY" onUpdate={onUpdate} />,
+            );
+
+            await userEvent.keyboard('{Tab}122026{Tab}');
+
+            expect(onUpdate.mock.lastCall?.[0].format(format)).toBe('2026-12-15 12:34:56.123');
+        });
+
+        it('keeps the generated placeholder day when entering a month', async () => {
+            vi.setSystemTime(new Date('2025-06-15T12:34:56.123Z'));
+            try {
+                const onUpdate = vi.fn();
+                await render(<DateField timeZone="UTC" format="MM.YYYY" onUpdate={onUpdate} />);
+                await userEvent.keyboard('{Tab}122026{Tab}');
+                expect(onUpdate.mock.lastCall?.[0].timeZone('UTC').format(format)).toBe(
+                    '2026-12-15 00:00:00.000',
+                );
+            } finally {
+                vi.useRealTimers();
+            }
+        });
+    });
+
     describe('invalid date', () => {
         it('should allow to enter 31 april and constrains the date on blur', async () => {
             const onUpdate = vi.fn();

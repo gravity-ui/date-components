@@ -6,7 +6,7 @@ import {dayjs} from '@gravity-ui/date-utils/build/dayjs/index.js';
 import type {LongDateFormat} from '@gravity-ui/date-utils/build/settings/types';
 import {useLang} from '@gravity-ui/uikit';
 
-import type {ExtractFunctionType} from '../types';
+import type {ExtractFunctionType, RangeValue} from '../types';
 import {mergeDateTime} from '../utils/dates';
 
 import type {IncompleteDate} from './IncompleteDate';
@@ -828,4 +828,10 @@ export function adjustDateToFormat(
     }
 
     return newDate;
+}
+
+export function adjustRangeToFormat(date: RangeValue<DateTime>, formatInfo: FormatInfo) {
+    const start = adjustDateToFormat(date.start, formatInfo, 'startOf');
+    const end = adjustDateToFormat(date.end, formatInfo, 'endOf');
+    return {start, end};
 }

@@ -121,7 +121,7 @@ describe('DatePicker: form', async () => {
 
         await expect.element(picker).toBeDisabled();
         expect(onUpdate).not.toHaveBeenCalled();
-        expect(output).toHaveTextContent('2026-12-17T23:59:00.000Z');
+        expect(output).toHaveTextContent('2026-12-17T23:59:59.000Z');
     });
 
     it('does not emit an update on blur when the format hides seconds', async () => {

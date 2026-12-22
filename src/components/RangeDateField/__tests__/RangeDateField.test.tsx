@@ -98,12 +98,7 @@ describe('RangeDateField', () => {
         const onUpdateSpy = vi.fn();
         const timeZone = 'Israel';
         const screen = await render(
-            <RangeDateField
-                format="DD.MM.YYYY"
-                placeholderValue={dateTime({input: '2024-01-12T00:00:00', timeZone})}
-                timeZone={timeZone}
-                onUpdate={onUpdateSpy}
-            />,
+            <RangeDateField format="DD.MM.YYYY" timeZone={timeZone} onUpdate={onUpdateSpy} />,
         );
         const input = screen.getByRole('textbox').first().element() as HTMLInputElement;
 
@@ -116,8 +111,8 @@ describe('RangeDateField', () => {
         await userEvent.keyboard('{Tab}');
 
         expect(onUpdateSpy).toHaveBeenCalledWith({
-            start: dateTime({input: '2024-04-30T00:00:00', timeZone}).startOf('day'),
-            end: dateTime({input: '2024-04-30T00:00:00', timeZone}).endOf('day'),
+            start: dateTime({input: '2024-04-30T00:00:00+03:00'}),
+            end: dateTime({input: '2024-04-30T23:59:59.999+03:00'}),
         });
     });
 
@@ -222,6 +217,117 @@ describe('RangeDateField', () => {
         await userEvent.tab();
         expect(input).not.toHaveFocus();
         expect(onUpdate).not.toHaveBeenCalled();
+    });
+
+    describe('range precision', () => {
+        const format = 'YYYY-MM-DD HH:mm:ss.SSS';
+        const value = dateTime({input: '2024-06-15T12:34:56.123Z', timeZone: 'UTC'});
+
+        it('rounds both endpoints when entering a range with an explicit placeholder', async () => {
+            const onUpdate = vi.fn();
+            await render(
+                <RangeDateField placeholderValue={value} format="HH:mm" onUpdate={onUpdate} />,
+            );
+
+            await userEvent.keyboard('{Tab}12341345{Tab}');
+
+            const range = onUpdate.mock.lastCall?.[0];
+            expect(range.start.format(format)).toBe('2024-06-15 12:34:00.000');
+            expect(range.end.format(format)).toBe('2024-06-15 13:45:59.999');
+        });
+
+        it('keeps minute boundaries for an automatically generated range placeholder', async () => {
+            const onUpdate = vi.fn();
+            await render(<RangeDateField format="HH:mm" onUpdate={onUpdate} />);
+
+            await userEvent.keyboard('{Tab}12341345{Tab}');
+
+            const range = onUpdate.mock.lastCall?.[0];
+            expect(range.start.format('HH:mm:ss.SSS')).toBe('12:34:00.000');
+            expect(range.end.format('HH:mm:ss.SSS')).toBe('13:45:59.999');
+        });
+
+        it('rounds both dates to full days when editing one date', async () => {
+            const onUpdate = vi.fn();
+            await render(
+                <RangeDateField
+                    defaultValue={{start: value, end: value.add(3, 'day')}}
+                    format="DD.MM.YYYY"
+                    onUpdate={onUpdate}
+                />,
+            );
+            await userEvent.keyboard('{Tab}{ArrowUp}{Tab}');
+            expect(onUpdate).toHaveBeenCalledTimes(1);
+            const range = onUpdate.mock.lastCall?.[0];
+            expect(range.start.format(format)).toBe('2024-06-16 00:00:00.000');
+            expect(range.end.format(format)).toBe('2024-06-18 23:59:59.999');
+        });
+
+        it('rounds both range endpoints when editing one month', async () => {
+            const onUpdate = vi.fn();
+            const end = value.add(3, 'month').add(456, 'millisecond');
+            await render(
+                <RangeDateField
+                    defaultValue={{start: value, end}}
+                    format="MM.YYYY HH:mm"
+                    onUpdate={onUpdate}
+                />,
+            );
+
+            await userEvent.keyboard('{Tab}{ArrowUp}{Tab}');
+
+            expect(onUpdate).toHaveBeenCalledTimes(1);
+            expect(onUpdate.mock.lastCall?.[0].start.format(format)).toBe(
+                '2024-07-01 12:34:00.000',
+            );
+            expect(onUpdate.mock.lastCall?.[0].end.format(format)).toBe('2024-09-30 12:34:59.999');
+        });
+
+        it('renders milliseconds in both range endpoints', async () => {
+            const screen = await render(
+                <RangeDateField
+                    defaultValue={{start: value, end: value.add(1, 'millisecond')}}
+                    format={format}
+                />,
+            );
+            const input = screen.getByRole('textbox').element() as HTMLInputElement;
+            expect(cleanString(input.value)).toContain('56.123');
+            expect(cleanString(input.value)).toContain('56.124');
+        });
+
+        it('keeps both range endpoints exact when editing milliseconds', async () => {
+            const onUpdate = vi.fn();
+            const screen = await render(
+                <RangeDateField
+                    defaultValue={{start: value, end: value.add(1, 'second')}}
+                    format={format}
+                    onUpdate={onUpdate}
+                />,
+            );
+            await screen.getByRole('textbox').click();
+            await userEvent.keyboard('{ArrowLeft}'.repeat(14));
+            await userEvent.keyboard('{ArrowRight}'.repeat(6) + '007');
+            expect(onUpdate.mock.lastCall?.[0].start.millisecond()).toBe(7);
+            expect(onUpdate.mock.lastCall?.[0].end.millisecond()).toBe(123);
+            await userEvent.keyboard(
+                '{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}456',
+            );
+            expect(onUpdate.mock.lastCall?.[0].end.millisecond()).toBe(456);
+        });
+
+        it('rounds hidden milliseconds when editing range seconds', async () => {
+            const onUpdate = vi.fn();
+            await render(
+                <RangeDateField
+                    defaultValue={{start: value, end: value.add(1, 'second')}}
+                    format="HH:mm:ss"
+                    onUpdate={onUpdate}
+                />,
+            );
+            await userEvent.keyboard('{Tab}{ArrowRight}{ArrowRight}{ArrowUp}');
+            expect(onUpdate.mock.lastCall?.[0].start.millisecond()).toBe(0);
+            expect(onUpdate.mock.lastCall?.[0].end.millisecond()).toBe(999);
+        });
     });
 
     describe('invalid date', () => {

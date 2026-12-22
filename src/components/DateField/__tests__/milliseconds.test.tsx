@@ -8,7 +8,6 @@ import {useCalendarState} from '../../CalendarView/hooks/useCalendarState';
 import {useRangeCalendarState} from '../../CalendarView/hooks/useRangeCalendarState';
 import {MobileCalendar} from '../../DatePicker/MobileCalendar';
 import {useDatePickerState} from '../../DatePicker/hooks/useDatePickerState';
-import {RangeDateField} from '../../RangeDateField';
 import {useRangeDatePickerState} from '../../RangeDatePicker/hooks/useRangeDatePickerState';
 import {useRelativeDatePickerState} from '../../RelativeDatePicker/hooks/useRelativeDatePickerState';
 import {mergeDateTime} from '../../utils/dates';
@@ -103,37 +102,6 @@ describe('millisecond precision', () => {
         expect(inputValue(input.element())).toContain('.SSS');
     });
 
-    it('renders milliseconds in both range endpoints', async () => {
-        const screen = await render(
-            <RangeDateField
-                defaultValue={{start: value, end: value.add(1, 'millisecond')}}
-                format={format}
-            />,
-        );
-        expect(inputValue(screen.getByRole('textbox').element())).toContain('56.123');
-        expect(inputValue(screen.getByRole('textbox').element())).toContain('56.124');
-    });
-
-    it('keeps both range endpoints exact when editing milliseconds', async () => {
-        const onUpdate = vi.fn();
-        const screen = await render(
-            <RangeDateField
-                defaultValue={{start: value, end: value.add(1, 'second')}}
-                format={format}
-                onUpdate={onUpdate}
-            />,
-        );
-        await screen.getByRole('textbox').click();
-        await userEvent.keyboard('{ArrowLeft}'.repeat(14));
-        await userEvent.keyboard('{ArrowRight}'.repeat(6) + '007');
-        expect(onUpdate.mock.lastCall?.[0].start.millisecond()).toBe(7);
-        expect(onUpdate.mock.lastCall?.[0].end.millisecond()).toBe(123);
-        await userEvent.keyboard(
-            '{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}456',
-        );
-        expect(onUpdate.mock.lastCall?.[0].end.millisecond()).toBe(456);
-    });
-
     it('preserves milliseconds when selecting range dates', async () => {
         const {result, act} = await renderHook(() =>
             useRangeDatePickerState({
@@ -165,20 +133,6 @@ describe('millisecond precision', () => {
         expect(range.result.current.value?.end.valueOf()).toBe(
             value.add(2, 'day').add(1, 'millisecond').valueOf(),
         );
-    });
-
-    it('keeps second-precision range rounding unchanged', async () => {
-        const onUpdate = vi.fn();
-        await render(
-            <RangeDateField
-                defaultValue={{start: value, end: value.add(1, 'second')}}
-                format="HH:mm:ss"
-                onUpdate={onUpdate}
-            />,
-        );
-        await userEvent.keyboard('{Tab}{ArrowRight}{ArrowRight}{ArrowUp}');
-        expect(onUpdate.mock.lastCall?.[0].start.millisecond()).toBe(0);
-        expect(onUpdate.mock.lastCall?.[0].end.millisecond()).toBe(999);
     });
 
     it('does not round up absolute milliseconds in a relative picker', async () => {

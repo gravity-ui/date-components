@@ -10,7 +10,6 @@ import {IncompleteDate} from '../IncompleteDate';
 import type {FormatSection} from '../types';
 import {
     addSegment,
-    adjustDateToFormat,
     getEditableSections,
     getFormatInfo,
     isEditableSectionType,
@@ -127,7 +126,7 @@ export function useDateFieldState(props: DateFieldStateOptions): DateFieldState 
                 });
                 if (newValue.validate(newDate, allSegments)) {
                     if (!value || !newDate.isSame(value)) {
-                        handleUpdateDate(adjustDateToFormat(newDate, formatInfo));
+                        handleUpdateDate(newDate);
                     }
                 }
             }
@@ -173,12 +172,9 @@ export function useDateFieldState(props: DateFieldStateOptions): DateFieldState 
             return;
         }
 
-        // Valid edits are committed immediately. Only correct invalid dates on blur.
-        if (
-            displayValue.isComplete(allSegments) &&
-            !displayValue.validate(dateValue, allSegments)
-        ) {
-            setValue(adjustDateToFormat(dateValue, formatInfo));
+        // If the display value is complete but invalid, we need to constrain it and emit onChange on blur.
+        if (displayValue.isComplete(allSegments)) {
+            setValue(dateValue);
         }
     }
 

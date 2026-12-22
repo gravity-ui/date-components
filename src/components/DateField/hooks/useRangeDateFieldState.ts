@@ -11,7 +11,7 @@ import {IncompleteDate} from '../IncompleteDate.js';
 import type {FormatSection} from '../types';
 import {
     addSegment,
-    adjustDateToFormat,
+    adjustRangeToFormat,
     getEditableSections,
     getFormatInfo,
     isEditableSectionType,
@@ -44,17 +44,11 @@ export function useRangeDateFieldState(props: RangeDateFieldStateOptions): Range
     );
     const timeZone = props.timeZone || inputTimeZone;
 
-    const handleUpdateRange = (v: RangeValue<DateTime> | null) => {
-        setRange(
-            v ? {start: v.start.timeZone(inputTimeZone), end: v.end.timeZone(inputTimeZone)} : v,
-        );
-    };
-
     const placeholder = React.useMemo(() => {
-        return createPlaceholderRangeValue({
-            placeholderValue: props.placeholderValue,
-            timeZone,
-        });
+        if (props.placeholderValue) {
+            return {start: props.placeholderValue, end: props.placeholderValue};
+        }
+        return createPlaceholderRangeValue({timeZone});
     }, [props.placeholderValue, timeZone]);
 
     const format = props.format || 'L';
@@ -62,6 +56,21 @@ export function useRangeDateFieldState(props: RangeDateFieldStateOptions): Range
     const sections = useFormatSections(format);
     const formatInfo = React.useMemo(() => getFormatInfo(sections), [sections]);
     const allSegments = formatInfo.availableUnits;
+
+    const commitRangeEdit = (range: RangeValue<DateTime>) => {
+        // Compare before rounding so blur alone never changes a supplied range.
+        if (value && range.start.isSame(value.start) && range.end.isSame(value.end)) {
+            return;
+        }
+
+        const {start, end} = formatInfo.hasTime
+            ? adjustRangeToFormat(range, formatInfo)
+            : {
+                  start: range.start.startOf(formatInfo.minDateUnit),
+                  end: range.end.endOf(formatInfo.minDateUnit),
+              };
+        setRange({start: start.timeZone(inputTimeZone), end: end.timeZone(inputTimeZone)});
+    };
 
     const [displayValue, setDisplayValue] = React.useState(() => {
         return {
@@ -140,24 +149,21 @@ export function useRangeDateFieldState(props: RangeDateFieldStateOptions): Range
                     newValue.start.validate(newRange.start, allSegments) &&
                     newValue.end.validate(newRange.end, allSegments)
                 ) {
-                    if (
-                        !value ||
-                        !(newRange.start.isSame(value.start) && newRange.end.isSame(value.end))
-                    ) {
-                        handleUpdateRange({
-                            start: adjustDateToFormat(newRange.start, formatInfo, 'startOf'),
-                            end: adjustDateToFormat(newRange.end, formatInfo, 'endOf'),
-                        });
-                    }
+                    commitRangeEdit(newRange);
                 }
             }
             setDisplayValue({start: newValue.start, end: newValue.end});
         } else if (
             !(newValue.start instanceof IncompleteDate) &&
-            !(newValue.end instanceof IncompleteDate) &&
-            (!value || !(value.start.isSame(newValue.start) && value.end.isSame(newValue.end)))
+            !(newValue.end instanceof IncompleteDate)
         ) {
-            handleUpdateRange({start: newValue.start, end: newValue.end});
+            // Form resets restore the supplied timestamps, not the displayed interval.
+            if (!value || !value.start.isSame(newValue.start) || !value.end.isSame(newValue.end)) {
+                setRange({
+                    start: newValue.start.timeZone(inputTimeZone),
+                    end: newValue.end.timeZone(inputTimeZone),
+                });
+            }
         }
     }
 
@@ -198,7 +204,7 @@ export function useRangeDateFieldState(props: RangeDateFieldStateOptions): Range
         const start = parseDate(startDate, format, timeZone);
         const end = parseDate(endDate, format, timeZone);
         if (start.isValid() && end.isValid()) {
-            handleUpdateRange({start, end});
+            commitRangeEdit({start, end});
             return true;
         }
         return false;
@@ -209,17 +215,12 @@ export function useRangeDateFieldState(props: RangeDateFieldStateOptions): Range
             return;
         }
 
-        // Valid edits are committed immediately. Only correct invalid dates on blur.
+        // If the display value is complete but invalid, we need to constrain it and emit onChange on blur.
         if (
             displayValue.start.isComplete(allSegments) &&
-            displayValue.end.isComplete(allSegments) &&
-            (!displayValue.start.validate(rangeValue.start, allSegments) ||
-                !displayValue.end.validate(rangeValue.end, allSegments))
+            displayValue.end.isComplete(allSegments)
         ) {
-            setValue({
-                start: adjustDateToFormat(rangeValue.start, formatInfo, 'startOf'),
-                end: adjustDateToFormat(rangeValue.end, formatInfo, 'endOf'),
-            });
+            commitRangeEdit(rangeValue);
         }
     }
 
