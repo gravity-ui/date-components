@@ -79,7 +79,7 @@ describe('RangeDateField', () => {
         const screen = await render(
             <RangeDateField
                 format="DD.MM.YYYY"
-                placeholderValue={dateTime({input: '2024-01-12T00:00:00', timeZone})}
+                placeholderValue={dateTime({input: '2024-01-12T00:00:00'}).timeZone(timeZone, true)}
                 timeZone={timeZone}
             />,
         );
@@ -208,7 +208,7 @@ describe('RangeDateField', () => {
             await render(
                 <RangeDateField
                     format="DD.MM.YYYY"
-                    placeholderValue={dateTime({input: '2024-04-15', timeZone})}
+                    placeholderValue={dateTime({input: '2024-04-15'}).timeZone(timeZone, true)}
                     onUpdate={onUpdate}
                 />,
             );
@@ -219,7 +219,7 @@ describe('RangeDateField', () => {
 
             await userEvent.keyboard('{Tab}');
 
-            const expectedStart = dateTime({input: '2024-04-30', timeZone});
+            const expectedStart = dateTime({input: '2024-04-30'}).timeZone(timeZone, true);
             expect(onUpdate).toHaveBeenCalledWith({
                 start: expectedStart.startOf('day'),
                 end: expectedStart.endOf('day'),
