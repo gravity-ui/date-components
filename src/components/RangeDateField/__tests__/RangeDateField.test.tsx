@@ -5,6 +5,7 @@ import {userEvent} from 'vitest/browser';
 import {render} from '#test-utils/utils';
 
 import {cleanString} from '../../DateField/utils.js';
+import {RangeDatePicker} from '../../RangeDatePicker';
 import {isMac} from '../../utils/constants.js';
 import {RangeDateField} from '../RangeDateField';
 
@@ -245,6 +246,71 @@ describe('RangeDateField', () => {
             const range = onUpdate.mock.lastCall?.[0];
             expect(range.start.format('HH:mm:ss.SSS')).toBe('12:34:00.000');
             expect(range.end.format('HH:mm:ss.SSS')).toBe('13:45:59.999');
+        });
+
+        describe.each([
+            ['RangeDateField', RangeDateField],
+            ['RangeDatePicker', RangeDatePicker],
+        ] as const)('%s limits', (_, Component) => {
+            it.each([
+                ['HH:mm', '{ArrowRight}', 'minute'],
+                ['DD.MM.YYYY', '', 'day'],
+            ] as const)('stops %s rounding at both limits', async (fieldFormat, navigate, unit) => {
+                const onUpdate = vi.fn();
+                const minValue = value.add(1, unit).subtract(10, 'second');
+                const end = value.add(3, unit);
+                const maxValue = end.add(1, 'second');
+                await render(
+                    <Component
+                        defaultValue={{start: value, end}}
+                        format={fieldFormat}
+                        minValue={minValue}
+                        maxValue={maxValue}
+                        onUpdate={onUpdate}
+                    />,
+                );
+                await userEvent.keyboard(`{Tab}${navigate}{ArrowUp}{Tab}`);
+                expect(onUpdate).toHaveBeenCalledTimes(1);
+                const range = onUpdate.mock.lastCall?.[0];
+                expect(range.start.valueOf()).toBe(minValue.valueOf());
+                expect(range.end.valueOf()).toBe(maxValue.valueOf());
+                expect(document.querySelector('input[aria-invalid="true"]')).toBeNull();
+            });
+
+            it.each(['start', 'end'])(
+                'keeps an explicitly out-of-bounds %s invalid',
+                async (endpoint) => {
+                    const onUpdate = vi.fn();
+                    const end = value.add(1, 'hour');
+                    await render(
+                        <Component
+                            defaultValue={{start: value, end}}
+                            format="HH:mm"
+                            minValue={value}
+                            maxValue={end}
+                            onUpdate={onUpdate}
+                        />,
+                    );
+                    await userEvent.keyboard(
+                        endpoint === 'start'
+                            ? '{Tab}{ArrowDown}{Tab}'
+                            : '{Tab}{ArrowRight}{ArrowRight}{ArrowUp}{Tab}',
+                    );
+                    expect(onUpdate).toHaveBeenCalledTimes(1);
+                    const range = onUpdate.mock.lastCall?.[0];
+                    expect(range.start.valueOf()).toBe(
+                        endpoint === 'start'
+                            ? value.subtract(1, 'hour').startOf('minute').valueOf()
+                            : value.valueOf(),
+                    );
+                    expect(range.end.valueOf()).toBe(
+                        endpoint === 'end'
+                            ? end.add(1, 'hour').endOf('minute').valueOf()
+                            : end.valueOf(),
+                    );
+                    expect(document.querySelector('input[aria-invalid="true"]')).not.toBeNull();
+                },
+            );
         });
 
         it('rounds both dates to full days when editing one date', async () => {

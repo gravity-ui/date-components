@@ -63,12 +63,21 @@ export function useRangeDateFieldState(props: RangeDateFieldStateOptions): Range
             return;
         }
 
-        const {start, end} = formatInfo.hasTime
+        let {start, end} = formatInfo.hasTime
             ? adjustRangeToFormat(range, formatInfo)
             : {
                   start: range.start.startOf(formatInfo.minDateUnit),
                   end: range.end.endOf(formatInfo.minDateUnit),
               };
+        // Limit only the expansion caused by rounding, not an out-of-bounds edit.
+        const {minValue, maxValue} = props;
+        if (minValue && start.isBefore(minValue) && !range.start.isBefore(minValue)) {
+            start = minValue;
+        }
+        if (maxValue && maxValue.isBefore(end) && !maxValue.isBefore(range.end)) {
+            end = maxValue;
+        }
+
         setRange({start: start.timeZone(inputTimeZone), end: end.timeZone(inputTimeZone)});
     };
 

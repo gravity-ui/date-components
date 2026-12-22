@@ -6,7 +6,7 @@
 
 `DateField` component is a versatile and convenient input field specifically designed for date entry in React applications. With an intuitive interface and easy integration, it's perfect for any form that requires date or time input, such as event schedulers, booking systems, or data-driven reports. It can be controlled if you set `value` property. Or it can be uncontrolled if you don't set any value, but in this case you can manage the initial state with optional property `defaultValue`. Component is uncontrolled by default.
 
-When editing segments, `DateField` keeps units not shown by the format from the current value or, for an empty field, the placeholder. `RangeDateField` returns an inclusive interval instead: editing either endpoint rounds both endpoints to the displayed precision. For example, with `HH:mm`, entering `12:34 — 13:45` returns `12:34:00.000 — 13:45:59.999`. Leaving an unchanged field does not round its value.
+When editing segments, `DateField` keeps units not shown by the format from the current value or, for an empty field, the placeholder. `RangeDateField` returns an inclusive interval instead: editing either endpoint rounds both endpoints to the displayed precision. For example, with `HH:mm`, entering `12:34 — 13:45` returns `12:34:00.000 — 13:45:59.999`. If rounding alone would cross `minValue` or `maxValue`, the range stops at that limit. Values already outside the limits still trigger validation errors. Leaving an unchanged field does not round its value.
 
 ```tsx
 import {DateField} from '@gravity-ui/date-components';
