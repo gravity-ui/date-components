@@ -193,7 +193,7 @@ describe('DateField', () => {
             const screen = await render(
                 <DateField
                     format="DD.MM.YYYY"
-                    placeholderValue={dateTime({input: '2024-04-15', timeZone})}
+                    placeholderValue={dateTime({input: '2024-04-15'}).timeZone(timeZone, true)}
                     onUpdate={onUpdate}
                 />,
             );
@@ -207,7 +207,9 @@ describe('DateField', () => {
 
             await userEvent.keyboard('{Tab}');
 
-            expect(onUpdate).toHaveBeenCalledWith(dateTime({input: '2024-04-30', timeZone}));
+            expect(onUpdate).toHaveBeenCalledWith(
+                dateTime({input: '2024-04-30'}).timeZone(timeZone, true),
+            );
             expect(cleanString(input.value)).toBe('30.04.2024');
         });
 
