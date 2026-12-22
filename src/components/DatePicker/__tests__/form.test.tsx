@@ -67,6 +67,73 @@ describe('DatePicker: form', async () => {
         expect(value).toEqual([['date-field', '2020-01-01T00:00:00.000Z']]);
     });
 
+    it('keeps the edited date when submit disables the focused picker', async () => {
+        const onUpdate = vitest.fn();
+        function Test() {
+            const [value, setValue] = React.useState<DateTime | null>(() =>
+                dateTime({input: '2028-02-29T23:59:59Z', timeZone: 'UTC'}),
+            );
+            const [disabled, setDisabled] = React.useState(false);
+            return (
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        setDisabled(true);
+                    }}
+                >
+                    <DatePicker
+                        format="DD.MM.YYYY HH:mm"
+                        timeZone="UTC"
+                        value={value}
+                        disabled={disabled}
+                        onUpdate={(date) => {
+                            onUpdate(date);
+                            setValue(date);
+                        }}
+                    />
+                    <button type="submit">Save</button>
+                    <output>{value?.toISOString()}</output>
+                </form>
+            );
+        }
+
+        const screen = await render(<Test />);
+        const picker = screen.getByRole('combobox');
+        const output = screen.getByRole('status');
+        await userEvent.keyboard('{Tab}17122026');
+        expect(picker).toHaveFocus();
+        expect(output.element().textContent).toMatch(/^2026-12-17T23:59:/);
+        onUpdate.mockClear();
+
+        await userEvent.keyboard('{Enter}');
+
+        await expect.element(picker).toBeDisabled();
+        expect(onUpdate).not.toHaveBeenCalled();
+        expect(output).toHaveTextContent('2026-12-17T23:59:00.000Z');
+    });
+
+    it('does not emit an update on blur when the format hides seconds', async () => {
+        const onUpdate = vitest.fn();
+        const screen = await render(
+            <React.Fragment>
+                <DatePicker
+                    format="DD.MM.YYYY HH:mm"
+                    timeZone="UTC"
+                    value={dateTime({input: '2028-02-29T23:59:59Z', timeZone: 'UTC'})}
+                    onUpdate={onUpdate}
+                />
+                <button type="button">Outside</button>
+            </React.Fragment>,
+        );
+        const picker = screen.getByRole('combobox');
+        await userEvent.keyboard('{Tab}');
+        expect(picker).toHaveFocus();
+        await screen.getByRole('button', {name: 'Outside'}).click();
+
+        expect(picker).not.toHaveFocus();
+        expect(onUpdate).not.toHaveBeenCalled();
+    });
+
     it('supports form reset', async () => {
         function Test() {
             const [value, setValue] = React.useState<DateTime | null>(
