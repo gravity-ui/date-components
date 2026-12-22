@@ -277,6 +277,53 @@ describe('RangeDateField', () => {
                 expect(document.querySelector('input[aria-invalid="true"]')).toBeNull();
             });
 
+            it.each([
+                ['MM.YY', '11261226', '2026-11-10T00:00', '2026-12-15T00:00'],
+                ['YYYY', '20262027', '2026-11-10T00:00', '2027-01-15T00:00'],
+                ['DD.MM.YYYY', '1011202615122026', '2026-11-10T14:00', '2026-12-15T10:00'],
+                ['HH', '1213', '2024-06-15T12:45', '2024-06-15T13:15'],
+                ['HH:mm', '12341345', '2024-06-15T12:34:58', '2024-06-15T13:45:10'],
+            ])(
+                'uses the displayed %s periods rather than hidden placeholder units',
+                async (fieldFormat, keys, min, max) => {
+                    const onUpdate = vi.fn();
+                    const minValue = dateTime({input: min + 'Z', timeZone: 'UTC'});
+                    const maxValue = dateTime({input: max + 'Z', timeZone: 'UTC'});
+                    await render(
+                        <Component
+                            placeholderValue={value}
+                            format={fieldFormat}
+                            minValue={minValue}
+                            maxValue={maxValue}
+                            onUpdate={onUpdate}
+                        />,
+                    );
+                    await userEvent.keyboard(`{Tab}${keys}{Tab}`);
+                    const range = onUpdate.mock.lastCall?.[0];
+                    expect(range.start.valueOf()).toBe(minValue.valueOf());
+                    expect(range.end.valueOf()).toBe(maxValue.valueOf());
+                    expect(document.querySelector('input[aria-invalid="true"]')).toBeNull();
+                },
+            );
+
+            it('keeps months outside the limits invalid', async () => {
+                const onUpdate = vi.fn();
+                await render(
+                    <Component
+                        format="MM.YY"
+                        timeZone="UTC"
+                        minValue={dateTime({input: '2026-11-10T00:00Z'})}
+                        maxValue={dateTime({input: '2026-12-15T00:00Z'})}
+                        onUpdate={onUpdate}
+                    />,
+                );
+                await userEvent.keyboard('{Tab}10260127{Tab}');
+                const range = onUpdate.mock.lastCall?.[0];
+                expect(range.start.toISOString()).toBe('2026-10-01T00:00:00.000Z');
+                expect(range.end.toISOString()).toBe('2027-01-31T23:59:59.999Z');
+                expect(document.querySelector('input[aria-invalid="true"]')).not.toBeNull();
+            });
+
             it.each(['start', 'end'])(
                 'keeps an explicitly out-of-bounds %s invalid',
                 async (endpoint) => {

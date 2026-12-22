@@ -11,7 +11,7 @@ import {IncompleteDate} from '../IncompleteDate.js';
 import type {FormatSection} from '../types';
 import {
     addSegment,
-    adjustRangeToFormat,
+    adjustDateToFormat,
     getEditableSections,
     getFormatInfo,
     isEditableSectionType,
@@ -63,21 +63,18 @@ export function useRangeDateFieldState(props: RangeDateFieldStateOptions): Range
             return;
         }
 
-        let {start, end} = formatInfo.hasTime
-            ? adjustRangeToFormat(range, formatInfo)
-            : {
-                  start: range.start.startOf(formatInfo.minDateUnit),
-                  end: range.end.endOf(formatInfo.minDateUnit),
-              };
-        // Limit only the expansion caused by rounding, not an out-of-bounds edit.
-        const {minValue, maxValue} = props;
-        if (minValue && start.isBefore(minValue) && !range.start.isBefore(minValue)) {
-            start = minValue;
-        }
-        if (maxValue && maxValue.isBefore(end) && !maxValue.isBefore(range.end)) {
-            end = maxValue;
+        // Compare at the displayed precision so hidden units cannot disqualify a boundary period.
+        function roundEndpoint(date: DateTime, method: 'startOf' | 'endOf', limit?: DateTime) {
+            const round = (v: DateTime) =>
+                formatInfo.hasTime
+                    ? adjustDateToFormat(v, formatInfo, method)
+                    : v[method](formatInfo.minDateUnit);
+            const rounded = round(date);
+            return limit && rounded.isSame(round(limit.timeZone(timeZone))) ? limit : rounded;
         }
 
+        const start = roundEndpoint(range.start, 'startOf', props.minValue);
+        const end = roundEndpoint(range.end, 'endOf', props.maxValue);
         setRange({start: start.timeZone(inputTimeZone), end: end.timeZone(inputTimeZone)});
     };
 
