@@ -10,7 +10,12 @@ import {cleanString} from '../utils';
 
 describe('DateField', () => {
     it('should display the correct placeholder for empty and focused states', async () => {
-        const screen = await render(<DateField placeholder="Select date" format="DD.MM.YYYY" />);
+        const screen = await render(
+            <div>
+                <DateField placeholder="Select date" format="DD.MM.YYYY" />
+                <button type="button">Next</button>
+            </div>,
+        );
         const input = screen.getByRole('textbox').element() as HTMLInputElement;
 
         expect(input.placeholder).toBe('Select date');
@@ -20,17 +25,21 @@ describe('DateField', () => {
 
         expect(cleanString(input.value)).toBe('DD.MM.YYYY');
 
-        await userEvent.click(screen.container);
+        await userEvent.keyboard('{Tab}');
+        await expect.element(screen.getByRole('button', {name: 'Next'})).toHaveFocus();
         expect(input.value).toBe('');
     });
 
     it('should display the correct placeholder for changed states', async () => {
         const screen = await render(
-            <DateField
-                placeholder="Select date"
-                format="DD.MM.YYYY"
-                placeholderValue={dateTime({input: '2024-12-31'})}
-            />,
+            <div>
+                <DateField
+                    placeholder="Select date"
+                    format="DD.MM.YYYY"
+                    placeholderValue={dateTime({input: '2024-12-31'})}
+                />
+                <button type="button">Next</button>
+            </div>,
         );
         const input = screen.getByRole('textbox').element() as HTMLInputElement;
 
@@ -45,7 +54,8 @@ describe('DateField', () => {
 
         expect(cleanString(input.value)).toBe('31.MM.YYYY');
 
-        await userEvent.click(screen.container);
+        await userEvent.keyboard('{Tab}');
+        await expect.element(screen.getByRole('button', {name: 'Next'})).toHaveFocus();
 
         expect(cleanString(input.value)).toBe('31.MM.YYYY');
     });
