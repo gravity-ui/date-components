@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.1.1](https://github.com/gravity-ui/date-components/compare/v5.1.0...v5.1.1) (2026-12-23)
+
+
+### Bug Fixes
+
+* **date-field:** prevent redundant updates on blur ([#313](https://github.com/gravity-ui/date-components/issues/313)) ([3a9de28](https://github.com/gravity-ui/date-components/commit/3a9de28575f8a34e8ca39e59573ed20aee177635))
+
 ## [5.1.0](https://github.com/gravity-ui/date-components/compare/v5.0.0...v5.1.0) (2026-12-03)
 
 
