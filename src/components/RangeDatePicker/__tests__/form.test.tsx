@@ -91,7 +91,12 @@ describe('RangeDatePicker: form', () => {
             });
             return (
                 <form>
-                    <RangeDatePicker name="date-field" value={value} onUpdate={setValue} />
+                    <RangeDatePicker
+                        name="date-field"
+                        timeZone="UTC"
+                        value={value}
+                        onUpdate={setValue}
+                    />
                     <input type="reset" data-qa="reset" />
                 </form>
             );
@@ -107,7 +112,7 @@ describe('RangeDatePicker: form', () => {
         await userEvent.keyboard('{ArrowUp}');
 
         expect(inputs[0]).toHaveValue('2020-02-01T00:00:00.000Z');
-        expect(inputs[1]).toHaveValue('2021-01-01T00:00:00.000Z');
+        expect(inputs[1]).toHaveValue('2021-01-01T23:59:59.999Z');
 
         const button = screen.getByTestId('reset');
         await userEvent.click(button);
