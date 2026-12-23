@@ -10,6 +10,7 @@ import {IncompleteDate} from '../IncompleteDate';
 import type {FormatSection} from '../types';
 import {
     addSegment,
+    adjustDateToFormat,
     getEditableSections,
     getFormatInfo,
     isEditableSectionType,
@@ -30,7 +31,7 @@ export interface DateFieldStateOptions extends ValueBase<DateTime | null>, Input
     isDateUnavailable?: (date: DateTime) => boolean;
     /** Format of the date when rendered in the input. [Available formats](https://day.js.org/docs/en/display/format) */
     format?: string;
-    /** A placeholder date that controls the default values of each segment when the user first interacts with them. Defaults to today's date at midnight. */
+    /** A placeholder date that controls the default values of each segment when the user first interacts with them. Defaults to today's date at midnight rounded down to the format's precision. */
     placeholderValue?: DateTime;
     /**
      * Which timezone use to show values. Example: 'default', 'system', 'Europe/Amsterdam'.
@@ -65,19 +66,15 @@ export function useDateFieldState(props: DateFieldStateOptions): DateFieldState 
     ) {
         setLastPlaceholder(props.placeholderValue);
     }
-    const placeholder = React.useMemo(
-        () =>
-            createPlaceholderValue({
-                placeholderValue: lastPlaceholder,
-                timeZone,
-            }),
-        [lastPlaceholder, timeZone],
-    );
 
     const format = props.format || 'L';
     const sections = useFormatSections(format);
     const formatInfo = React.useMemo(() => getFormatInfo(sections), [sections]);
     const allSegments = formatInfo.availableUnits;
+    const placeholder = React.useMemo(
+        () => lastPlaceholder ?? adjustDateToFormat(createPlaceholderValue({timeZone}), formatInfo),
+        [lastPlaceholder, timeZone, formatInfo],
+    );
 
     const [displayValue, setDisplayValue] = React.useState(() => {
         return new IncompleteDate(value && value.isValid() ? value.timeZone(timeZone) : null);

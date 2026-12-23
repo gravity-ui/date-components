@@ -230,15 +230,17 @@ describe('DateField', () => {
             expect(onUpdate.mock.lastCall?.[0].format(format)).toBe('2026-12-15 12:34:56.123');
         });
 
-        it('keeps the generated placeholder day when entering a month', async () => {
+        it.each([
+            ['MM.YYYY', '122026', '2026-12-01 00:00:00.000'],
+            ['YYYY', '2026', '2026-01-01 00:00:00.000'],
+            ['HH:mm', '0905', '2025-06-15 09:05:00.000'],
+        ])('rounds the generated placeholder for %s', async (fieldFormat, keys, expected) => {
             vi.setSystemTime(new Date('2025-06-15T12:34:56.123Z'));
             try {
                 const onUpdate = vi.fn();
-                await render(<DateField timeZone="UTC" format="MM.YYYY" onUpdate={onUpdate} />);
-                await userEvent.keyboard('{Tab}122026{Tab}');
-                expect(onUpdate.mock.lastCall?.[0].timeZone('UTC').format(format)).toBe(
-                    '2026-12-15 00:00:00.000',
-                );
+                await render(<DateField timeZone="UTC" format={fieldFormat} onUpdate={onUpdate} />);
+                await userEvent.keyboard(`{Tab}${keys}{Tab}`);
+                expect(onUpdate.mock.lastCall?.[0].timeZone('UTC').format(format)).toBe(expected);
             } finally {
                 vi.useRealTimers();
             }
