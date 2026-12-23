@@ -48,13 +48,25 @@ jobs:
       - uses: ./.github/actions/setup-playwright
         id: playwright
       - name: Chromium tests and coverage
-        run: npm run test:coverage
+        run: >-
+          npm run test:coverage --
+          --reporter=default --reporter=github-actions --reporter=blob
+          --outputFile.blob=./.vitest-reports/chromium.json
       - name: Firefox tests
         if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
-        run: npm test -- --browser firefox --reporter=default --reporter=github-actions
+        run: >-
+          npm test -- --browser firefox
+          --reporter=default --reporter=github-actions --reporter=blob
+          --outputFile.blob=./.vitest-reports/firefox.json
       - name: WebKit tests
         if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
-        run: npm test -- --browser webkit --reporter=default --reporter=github-actions
+        run: >-
+          npm test -- --browser webkit
+          --reporter=default --reporter=github-actions --reporter=blob
+          --outputFile.blob=./.vitest-reports/webkit.json
+      - name: Merge test reports
+        if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
+        run: npm test -- --mergeReports=./.vitest-reports
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
         with:
