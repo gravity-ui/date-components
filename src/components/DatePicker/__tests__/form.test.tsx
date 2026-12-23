@@ -7,6 +7,7 @@ import {userEvent} from 'vitest/browser';
 
 import {render} from '#test-utils/utils';
 
+import {cleanString} from '../../DateField/utils';
 import {DatePicker} from '../DatePicker';
 
 describe('DatePicker: form', async () => {
@@ -67,7 +68,7 @@ describe('DatePicker: form', async () => {
         expect(value).toEqual([['date-field', '2020-01-01T00:00:00.000Z']]);
     });
 
-    it('keeps the edited date when submit disables the focused picker', async () => {
+    it.each(['valid', 'invalid'])('keeps edits on submit (%s on focus)', async (state) => {
         const onUpdate = vitest.fn();
         function Test() {
             const [value, setValue] = React.useState<DateTime | null>(() =>
@@ -100,7 +101,18 @@ describe('DatePicker: form', async () => {
         const screen = await render(<Test />);
         const picker = screen.getByRole('combobox');
         const output = screen.getByRole('status');
-        await userEvent.keyboard('{Tab}17122026');
+        await userEvent.tab();
+        if (state === 'invalid') {
+            await userEvent.keyboard('31042026');
+            await userEvent.tab();
+            await userEvent.tab({shift: true});
+        }
+        expect(picker).toHaveFocus();
+        expect(cleanString((picker.element() as HTMLInputElement).value)).toBe(
+            state === 'invalid' ? '31.04.2026 23:59' : '29.02.2028 23:59',
+        );
+
+        await userEvent.keyboard('17122026');
         expect(picker).toHaveFocus();
         expect(output.element().textContent).toMatch(/^2026-12-17T23:59:/);
         onUpdate.mockClear();

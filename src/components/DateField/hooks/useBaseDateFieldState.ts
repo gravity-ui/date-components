@@ -97,12 +97,18 @@ export function useBaseDateFieldState<T = DateTime, V = IncompleteDate>(
 
     const [isActive, setActive] = React.useState(false);
 
+    // UIKit can dispatch synthetic blur through the handler captured on focus.
+    const confirmPlaceholderRef = React.useRef(confirmPlaceholder);
+    React.useLayoutEffect(() => {
+        confirmPlaceholderRef.current = confirmPlaceholder;
+    }, [confirmPlaceholder]);
+
     return {
         value,
         isEmpty,
         displayValue,
         setValue,
-        confirmPlaceholder,
+        confirmPlaceholder: () => confirmPlaceholderRef.current(),
         readOnly: props.readOnly,
         disabled: props.disabled,
         sections: editableSections,
