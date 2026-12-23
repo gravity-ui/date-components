@@ -217,9 +217,9 @@ describe('DateField', () => {
 
             await userEvent.keyboard('{Tab}');
 
-            expect(onUpdate).toHaveBeenCalledWith(
-                dateTime({input: '2024-04-30'}).timeZone(timeZone, true),
-            );
+            await expect
+                .poll(() => onUpdate.mock.lastCall?.[0])
+                .toEqual(dateTime({input: '2024-04-30'}).timeZone(timeZone, true));
             expect(cleanString(input.value)).toBe('30.04.2024');
         });
 
