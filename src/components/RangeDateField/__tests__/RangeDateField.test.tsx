@@ -201,6 +201,29 @@ describe('RangeDateField', () => {
         expect(cleanString(input.value)).toBe('DD.MM.YYYY — DD.MM.YYYY');
     });
 
+    it('does not round an untouched range on blur', async () => {
+        const value = dateTime({input: '2024-06-15T12:34:56.123Z', timeZone: 'UTC'});
+        const onUpdate = vi.fn();
+        const screen = await render(
+            <div>
+                <RangeDateField
+                    value={{start: value, end: value.add(1, 'day')}}
+                    format="HH:mm"
+                    onUpdate={onUpdate}
+                />
+                <button type="button">Outside</button>
+            </div>,
+        );
+        const input = screen.getByRole('textbox');
+
+        await userEvent.tab();
+        expect(input).toHaveFocus();
+
+        await userEvent.tab();
+        expect(input).not.toHaveFocus();
+        expect(onUpdate).not.toHaveBeenCalled();
+    });
+
     describe('invalid date', () => {
         it('should allow to enter 31 april - 31 april and constrains the range on blur', async () => {
             const onUpdate = vi.fn();

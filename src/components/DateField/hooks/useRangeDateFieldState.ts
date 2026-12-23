@@ -209,30 +209,17 @@ export function useRangeDateFieldState(props: RangeDateFieldStateOptions): Range
             return;
         }
 
-        // If the display value is complete but invalid, we need to constrain it and emit onChange on blur.
+        // Valid edits are committed immediately. Only correct invalid dates on blur.
         if (
             displayValue.start.isComplete(allSegments) &&
-            displayValue.end.isComplete(allSegments)
+            displayValue.end.isComplete(allSegments) &&
+            (!displayValue.start.validate(rangeValue.start, allSegments) ||
+                !displayValue.end.validate(rangeValue.end, allSegments))
         ) {
-            const newValue = {
-                start: adjustDateToFormat(
-                    displayValue.start.toDateTime(rangeValue.start, {
-                        setDate: formatInfo.hasDate,
-                        setTime: formatInfo.hasTime,
-                    }),
-                    formatInfo,
-                    'startOf',
-                ),
-                end: adjustDateToFormat(
-                    displayValue.end.toDateTime(rangeValue.end, {
-                        setDate: formatInfo.hasDate,
-                        setTime: formatInfo.hasTime,
-                    }),
-                    formatInfo,
-                    'endOf',
-                ),
-            };
-            setValue(newValue);
+            setValue({
+                start: adjustDateToFormat(rangeValue.start, formatInfo, 'startOf'),
+                end: adjustDateToFormat(rangeValue.end, formatInfo, 'endOf'),
+            });
         }
     }
 
