@@ -46,6 +46,7 @@ jobs:
       - name: Install Packages
         run: npm ci
       - uses: ./.github/actions/setup-playwright
+        id: playwright
       - name: Chromium tests and coverage
         run: npm run test:coverage
       - name: Firefox tests
