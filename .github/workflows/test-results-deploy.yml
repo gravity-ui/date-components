@@ -9,29 +9,38 @@ on:
 jobs:
   deploy:
     name: Deploy
-    if: github.event.workflow_run.conclusion == 'success'
+    if: github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-latest
 
     permissions:
       pull-requests: write
 
     steps:
-      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           github-token: ${{ secrets.GRAVITY_UI_BOT_GITHUB_TOKEN }}
           run-id: ${{ github.event.workflow_run.id }}
-      - name: Report Coverage
-        if: github.event.workflow_run.event == 'pull_request'
-        uses: davelosert/vitest-coverage-report-action@v2
-        with:
-          json-summary-path: ./reports/coverage/coverage-summary.json
-          json-final-path: ./reports/coverage/coverage-final.json
-      - name: Extract id
+          pattern: '{id,reports}'
+      - name: Check reports and destination
         id: id
-        run: echo "id=$(<id/id.txt)" >> $GITHUB_OUTPUT
-        shell: bash
+        env:
+          EVENT: ${{ github.event.workflow_run.event }}
+          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          # Setup failures can leave CI without a test report.
+          [[ -f reports/html/index.html ]] || exit 0
+          if [[ "$EVENT" == pull_request ]]; then
+            # Fork runs may not include a PR number in the workflow_run payload.
+            id=${PR_NUMBER:-$(<id/id.txt)}
+            [[ "$id" =~ ^[0-9]+$ ]] || exit 1
+          else
+            id=$HEAD_BRANCH
+            [[ "$id" == main || "$id" == next ]] || exit 1
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
       - name: Upload tests reports to S3
+        if: steps.id.outputs.id
         uses: gravity-ui/upload-to-s3-action@v1
         with:
           src-path: reports
@@ -42,6 +51,7 @@ jobs:
           s3-secret-key: ${{ secrets.STORYBOOK_S3_SECRET_KEY }}
           region: ru-central1
       - name: Update tests meta content type
+        if: steps.id.outputs.id && hashFiles('reports/html/ui/html.meta.json.gz') != ''
         run: |
           aws s3 cp s3://playwright-reports/date-components/pulls/${{ steps.id.outputs.id }}/html/ui/html.meta.json.gz s3://playwright-reports/date-components/pulls/${{ steps.id.outputs.id }}/html/ui/html.meta.json.gz --content-type="application/gzip" --metadata-directive=REPLACE --endpoint-url=https://storage.yandexcloud.net
         shell: bash
@@ -53,7 +63,7 @@ jobs:
           AWS_REQUEST_CHECKSUM_CALCULATION: when_required
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
       - name: Create Comment
-        if: github.event.workflow_run.event == 'pull_request'
+        if: steps.id.outputs.id && github.event.workflow_run.event == 'pull_request'
         uses: marocchino/sticky-pull-request-comment@v3
         with:
           GITHUB_TOKEN: ${{ secrets.GRAVITY_UI_BOT_GITHUB_TOKEN }}
@@ -61,4 +71,14 @@ jobs:
           number: ${{ steps.id.outputs.id }}
           message: |
             🎭 [Tests Report](https://storage.yandexcloud.net/playwright-reports/date-components/pulls/${{ steps.id.outputs.id }}/html/index.html) is ready.
-            🎭 [Coverage Report](https://storage.yandexcloud.net/playwright-reports/date-components/pulls/${{ steps.id.outputs.id }}/coverage/lcov-report/index.html) is ready.
+            ${{ hashFiles('reports/coverage/lcov-report/index.html') != '' && format('🎭 [Coverage Report](https://storage.yandexcloud.net/playwright-reports/date-components/pulls/{0}/coverage/lcov-report/index.html) is ready.', steps.id.outputs.id) || '' }}
+      - name: Report Coverage
+        if: >-
+          steps.id.outputs.id && github.event.workflow_run.event == 'pull_request' &&
+          hashFiles('reports/coverage/coverage-summary.json') != '' &&
+          hashFiles('reports/coverage/coverage-final.json') != ''
+        uses: davelosert/vitest-coverage-report-action@v2
+        with:
+          pr-number: ${{ steps.id.outputs.id }}
+          json-summary-path: ./reports/coverage/coverage-summary.json
+          json-final-path: ./reports/coverage/coverage-final.json

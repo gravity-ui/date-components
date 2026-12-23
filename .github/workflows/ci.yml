@@ -73,11 +73,12 @@ jobs:
           name: reports
           path: ./reports
       - name: Save PR ID or ref
-        run: |
-          id="${{ github.event.pull_request.number || github.ref_name}}"
-          echo $id > ./id.txt
-        shell: bash
+        if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
+        env:
+          ID: ${{ github.event.pull_request.number || github.ref_name }}
+        run: echo "$ID" > ./id.txt
       - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
         with:
           name: id
           path: ./id.txt
