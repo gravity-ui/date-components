@@ -93,7 +93,7 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
     const inputTimeZone = useDefaultTimeZone(props.value || props.defaultValue || placeholderValue);
     const timeZone = props.timeZone || inputTimeZone;
 
-    const current = pending && pending.from === value?.valueOf() ? pending.value : value;
+    const current = pending ? pending.value : value;
     const displayValue = current ? current.timeZone(timeZone) : null;
     const maxValue = props.maxValue?.timeZone(timeZone);
     const minValue = props.minValue?.timeZone(timeZone);
@@ -126,10 +126,22 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
         };
     });
 
-    const selectItem = (
+    const pendingColumn = columns.find(({column}) => column === pending?.column);
+    const pendingItem = pendingColumn?.items.find(({id}) => id === pendingColumn.selectedId);
+    // The props can change while a key is held: a pick on another value, or of an option that can
+    // no longer be picked, is dropped
+    if (
+        pending &&
+        (readOnly || !pendingItem || pendingItem.disabled || pending.from !== value?.valueOf())
+    ) {
+        setPending(null);
+    }
+
+    const pickItem = (
         column: TimeSelectionColumn,
         item: TimeSelectionItem,
         source: TimeSelectionUpdateSource,
+        held: boolean,
     ) => {
         if (disabled || readOnly || item.disabled) {
             return false;
@@ -150,7 +162,7 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
         // A pick that keeps the value is not reported
         if (next.valueOf() === value?.valueOf()) {
             setPending(null);
-        } else if (source === 'keyboard') {
+        } else if (held) {
             setPending({column, from: value?.valueOf(), value: next});
         } else {
             setPending(null);
@@ -159,13 +171,16 @@ export function useTimeSelectionState(props: TimeSelectionStateOptions): TimeSel
         return true;
     };
 
+    const selectItem = (
+        column: TimeSelectionColumn,
+        item: TimeSelectionItem,
+        source: TimeSelectionUpdateSource,
+    ) => pickItem(column, item, source, source === 'keyboard');
+
+    // Picks the option again, so that the value is kept within the current range
     const commit = () => {
-        if (!pending) {
-            return;
-        }
-        setPending(null);
-        if (pending.from === value?.valueOf()) {
-            setValue(pending.value, pending.column, 'keyboard');
+        if (pending && pendingItem) {
+            pickItem(pending.column, pendingItem, 'keyboard', false);
         }
     };
 

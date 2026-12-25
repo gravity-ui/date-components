@@ -170,7 +170,7 @@ The state of the `TimeSelection` where you don't want the user to be able to int
 
 ## Keyboard
 
-The keys change the value at once, and the column turns after it; `onUpdate` is called when the key is released. While a column has nothing selected, the first `ArrowUp` or `ArrowDown` picks the option it stops at.
+The keys change the value at once, and the column turns after it; `onUpdate` is called when the key is released or focus leaves the column. While a column has nothing selected, the first `ArrowUp` or `ArrowDown` picks the option it stops at.
 
 | Key                      | Action                                                            |
 | :----------------------- | :---------------------------------------------------------------- |

@@ -469,8 +469,8 @@ describe('TimeSelection', () => {
             );
             await expect.poll(focused).toBe('Minutes 05');
 
-            // The value is shown at once
-            await userEvent.keyboard('{ArrowDown>20}');
+            // The value is shown at once, and the release of another key does not report it
+            await userEvent.keyboard('{ArrowDown>20}{Shift}');
             expect(focused()).toBe('Minutes 25');
             expect(onUpdate).not.toHaveBeenCalled();
             await userEvent.keyboard('{/ArrowDown}');
@@ -487,6 +487,23 @@ describe('TimeSelection', () => {
             await userEvent.keyboard('{/ArrowDown}');
             expect(onUpdate).toHaveBeenCalledTimes(2);
             expect(lastValue(onUpdate)).toBe('2024-01-15T10:28:00');
+        });
+
+        it.each<[string, Partial<TimeSelectionProps>, string[]]>([
+            ['out of range', {maxValue: value}, []],
+            ['in part of the range', {maxValue: time('2024-01-15T11:15:00')}, ['11:15:00']],
+            ['of a component that became readOnly', {readOnly: true}, []],
+        ])('checks a held pick %s when the key is released', async (_reason, next, reported) => {
+            const onUpdate = vi.fn();
+            const props: TimeSelectionProps = {defaultFocusView: 'hours', onUpdate, value};
+            const screen = await render(<TimeSelection {...props} />);
+            await expect.poll(focused).toBe('Hours 10');
+
+            await userEvent.keyboard('{ArrowDown>}');
+            expect(focused()).toBe('Hours 11');
+            await screen.rerender(<TimeSelection {...props} {...next} />);
+            await userEvent.keyboard('{/ArrowDown}');
+            expect(onUpdate.mock.calls.map(([date]) => date.format('HH:mm:ss'))).toEqual(reported);
         });
 
         it('picks the option the column stops at with the first arrow while nothing is selected', async () => {
@@ -640,6 +657,23 @@ describe('TimeSelection', () => {
             // Focus that moves between the columns stays within the component
             expect(onFocus).toHaveBeenCalledTimes(3);
             expect(onBlur).toHaveBeenCalledTimes(2);
+        });
+
+        it('does not take focus back when onFocusViewUpdate moves it away', async () => {
+            const screen = await render(
+                <div>
+                    <TimeSelection
+                        value={value}
+                        defaultFocusView="hours"
+                        onFocusViewUpdate={() => document.querySelector('input')?.focus()}
+                    />
+                    <input aria-label="Other" />
+                </div>,
+            );
+            await expect.poll(focused).toBe('Hours 10');
+
+            await userEvent.keyboard('{ArrowRight}');
+            await expect.element(screen.getByRole('textbox', {name: 'Other'})).toHaveFocus();
         });
 
         it('moves focus when focusedView changes', async () => {

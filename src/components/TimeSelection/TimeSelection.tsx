@@ -194,6 +194,8 @@ function TimeSelectionColumnView({
     // Only a scroll by the user picks: the column also scrolls after the value itself, and the
     // end of such a scroll can come when the value has already changed again
     const userScrollRef = React.useRef(false);
+    // The key that has made the last pick: the release of any other key does not report it
+    const pickKeyRef = React.useRef<string>();
     // A column that was hidden is centered once it is laid out again
     const [laidOut, setLaidOut] = React.useState(true);
     // Every pick brings the column to the option of the value, also when the value stays
@@ -257,7 +259,15 @@ function TimeSelectionColumnView({
         userScrollRef.current = false;
         const index = getKeyTarget(event.key, items, centeredIndex, selectedId !== undefined);
         if (index !== undefined && (index !== centeredIndex || selectedId === undefined)) {
+            pickKeyRef.current = event.code;
             pick(items[index], 'keyboard');
+        }
+    };
+
+    const handleKeyUp = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        // macOS does not report the release of a key while Cmd is held
+        if (event.code === pickKeyRef.current || event.key === 'Meta') {
+            onCommit();
         }
     };
 
@@ -365,9 +375,10 @@ function TimeSelectionColumnView({
                 aria-disabled={disabled || undefined}
                 tabIndex={disabled ? undefined : tabIndex}
                 className={b('wheel')}
+                onBlur={onCommit}
                 onFocus={() => onFocusColumn(column)}
                 onKeyDown={handleKeyDown}
-                onKeyUp={onCommit}
+                onKeyUp={handleKeyUp}
                 onScroll={handleScroll}
                 onTouchStart={handleUserScroll}
                 onWheel={handleUserScroll}
@@ -393,15 +404,16 @@ export function TimeSelection(props: TimeSelectionProps) {
     const columnsRef = React.useRef(new Map<TimeSelectionColumn, HTMLElement>());
     const [activeColumn, setActiveColumn] = React.useState<TimeSelectionColumn>();
 
-    const [focusedView, setFocusedView] = useControlledState<
-        TimeSelectionView | null,
-        TimeSelectionView
-    >(props.focusedView, props.defaultFocusView ?? null, props.onFocusViewUpdate);
+    const [, setFocusedView] = useControlledState<TimeSelectionView | null, TimeSelectionView>(
+        props.focusedView,
+        props.defaultFocusView ?? null,
+        props.onFocusViewUpdate,
+    );
+    // Only the props move focus: the column focused by the user is reported, not focused again
+    const [initialView] = React.useState(props.defaultFocusView);
+    const requestedView = props.focusedView ?? initialView;
     const {focusWithinProps} = useFocusWithin({
-        onBlurWithin: (event) => {
-            state.commit();
-            props.onBlur?.(event);
-        },
+        onBlurWithin: props.onBlur,
         onFocusWithin: props.onFocus,
     });
 
@@ -445,10 +457,10 @@ export function TimeSelection(props: TimeSelectionProps) {
     };
 
     React.useEffect(() => {
-        if (focusedView) {
-            focusColumn(columnsRef.current, focusedView);
+        if (requestedView) {
+            focusColumn(columnsRef.current, requestedView);
         }
-    }, [focusedView]);
+    }, [requestedView]);
 
     return (
         <div
