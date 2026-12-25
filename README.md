@@ -101,6 +101,8 @@ Components that are still being worked on are exported from a separate entry poi
 import {TimeSelection} from '@gravity-ui/date-components/unstable';
 ```
 
+- [`RangeTimePanel`](src/components/RangeTimePanel/README.md) — time fields of the start and the end of a range with columns of options under them.
+- [`TimePanel`](src/components/TimePanel/README.md) — a time field with columns of options under it.
 - [`TimeSelection`](src/components/TimeSelection/README.md) — columns of options to pick a time from.
 
 ## Migration
